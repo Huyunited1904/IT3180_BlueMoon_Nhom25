@@ -1,84 +1,175 @@
-# THIẾT KẾ API QUẢN LÝ HỒ SƠ CƯ DÂN (US-05)
+# Thiết kế API quản lý hồ sơ cư dân
 
-## 1. Phạm vi và căn cứ yêu cầu
+## 1. Mục đích và phạm vi
 
-Tài liệu mô tả thiết kế API thêm mới và cập nhật hồ sơ cư dân, thuộc **US-05 – Thêm và cập nhật hồ sơ cư dân**.
+Tài liệu mô tả API thuộc **US-05 — Thêm và cập nhật hồ sơ cư dân**:
 
-Các thông tin tối thiểu được xác định trong yêu cầu bao gồm:
+- Tạo hồ sơ nhân thân.
+- Tạo hồ sơ kèm liên kết hộ cư trú chính nếu có.
+- Cập nhật họ tên và quan hệ với chủ hộ.
+- Hỗ trợ tạo hồ sơ cho người tạm trú trước khi đăng ký US-07.
 
-- Mã cư dân duy nhất.
-- Họ và tên.
-- Hộ gia đình liên kết.
-- Quan hệ với chủ hộ.
+Hồ sơ nhân thân được lưu độc lập với các giai đoạn cư trú và đăng ký tạm trú/tạm vắng.
 
-Các trường thông tin khác như ngày sinh, giới tính, số định danh hoặc nghề nghiệp chỉ được bổ sung vào hợp đồng API sau khi đối chiếu với tài liệu yêu cầu và sơ đồ thực thể – liên kết (ERD). Tài liệu này chưa quy định các trường đó là bắt buộc.
+**Trạng thái:** hợp đồng thiết kế đã điều chỉnh để hỗ trợ người chưa có hộ cư trú chính. AC liên quan và thiết kế database phải được cập nhật đồng bộ trước khi tích hợp.
 
-**Các yêu cầu liên quan:**
+## 2. Căn cứ yêu cầu
 
-| Mã yêu cầu | Nội dung áp dụng |
+| Mã | Nội dung áp dụng |
 |---|---|
 | US-05 | Thêm và cập nhật hồ sơ cư dân |
-| NFR-002 | Xác thực và kiểm tra quyền tại backend |
-| NFR-005 | Ghi nhật ký thay đổi |
-| NFR-007 | Thông báo lỗi bằng tiếng Việt, chỉ rõ trường dữ liệu và cách khắc phục |
+| US-04 | Hộ gia đình được tham chiếu phải tồn tại |
+| US-06 | Ghi nhận chuyển đến/chuyển đi và giữ lịch sử |
+| US-07 | Đăng ký tạm trú/tạm vắng từ hồ sơ đã có |
+| US-15 | Tra cứu hồ sơ và lịch sử |
+| NFR-002 | Xác thực và phân quyền tại backend |
+| NFR-005 | Ghi nhật ký thao tác |
+| NFR-007 | Thông báo tiếng Việt rõ ràng |
 
----
+## 3. Phân biệt các loại dữ liệu
 
-## 2. API thêm hồ sơ cư dân
+| Dữ liệu | Ý nghĩa |
+|---|---|
+| Hồ sơ cư dân | Thông tin định danh, họ tên của một người |
+| Hộ cư trú chính | Hộ liên kết với người đó theo giai đoạn cư trú chính |
+| Hộ tiếp nhận tạm trú | Hộ gắn với một đăng ký tạm trú thuộc US-07 |
+| Quan hệ với chủ hộ | Quan hệ trong hộ cư trú chính đang được biểu diễn |
 
-### 2.1. Phương thức và đường dẫn
+Các nguyên tắc:
+
+- Một người có thể có hồ sơ nhưng chưa có hộ cư trú chính.
+- Đăng ký tạm trú không tự tạo liên kết cư trú chính.
+- Không tạo thêm hồ sơ chỉ vì người đó đổi hộ hoặc quay lại tạm trú.
+- Hồ sơ vẫn được giữ sau khi người đó chuyển đi.
+- Trường `householdId = null` không đủ để kết luận người đó đang tạm trú hoặc đã chuyển đi; cần xem dữ liệu cư trú và đăng ký liên quan.
+
+## 4. Quy ước chung
+
+### 4.1. Dữ liệu
+
+- Đường dẫn bắt đầu bằng `/api`.
+- Request và response sử dụng JSON.
+- Tên trường sử dụng `camelCase`.
+- ID là số nguyên lớn hơn `0`.
+- Mã và họ tên được trim đầu/cuối.
+- Chuỗi chỉ chứa khoảng trắng được coi là rỗng.
+- Backend trả DTO, không trả trực tiếp toàn bộ Entity.
+
+### 4.2. Quyền
+
+| Thao tác | Quyền |
+|---|---|
+| Thêm/cập nhật hồ sơ | `HOUSEHOLD_WRITE` |
+| Xem và tra cứu | `HOUSEHOLD_READ` |
+
+Các request thay đổi dữ liệu yêu cầu phiên hợp lệ và CSRF token theo hợp đồng xác thực chung.
+
+Người thao tác được lấy từ phiên đăng nhập.
+
+### 4.3. Hộ và quan hệ với chủ hộ
+
+Hai trường phải tuân theo một trong hai trường hợp:
+
+| `householdId` | `relationshipToHead` | Kết quả |
+|---|---|---|
+| `null` | `null` | Hợp lệ: chưa có hộ cư trú chính |
+| ID hộ hợp lệ | Quan hệ hợp lệ | Hợp lệ: có liên kết hộ |
+| `null` | Có quan hệ | Không hợp lệ |
+| Có ID hộ | `null` hoặc rỗng | Không hợp lệ |
+
+Request tạo phải có cả hai trường; dùng `null` để biểu diễn chưa có liên kết, không dùng số 0 hoặc chuỗi rỗng.
+
+### 4.4. Danh mục quan hệ
+
+| Giá trị API | Ý nghĩa |
+|---|---|
+| `CHU_HO` | Chủ hộ |
+| `VO_CHONG` | Vợ/chồng |
+| `CON` | Con |
+| `CHA_ME` | Cha/mẹ |
+| `ANH_CHI_EM` | Anh/chị/em |
+| `KHAC` | Quan hệ khác |
+
+Frontend hiển thị nhãn tiếng Việt, gửi mã quan hệ theo bảng trên.
+
+## 5. API tạo hồ sơ cư dân
+
+### 5.1. Endpoint
 
 ```http
 POST /api/residents
 Content-Type: application/json
 ```
 
-### 2.2. Dữ liệu đầu vào
-
-**Request Body:**
+### 5.2. Trường hợp có hộ cư trú chính
 
 ```json
 {
   "residentCode": "CD-001",
   "fullName": "Nguyễn Văn An",
   "householdId": 101,
-  "relationshipToHead": "Chủ hộ"
+  "relationshipToHead": "CON"
 }
 ```
 
-**Quy định các trường dữ liệu:**
+### 5.3. Trường hợp chưa có hộ cư trú chính
 
-| Trường | Kiểu dữ liệu | Bắt buộc | Quy tắc kiểm tra |
-|---|---|---|---|
-| `residentCode` | Chuỗi | Có | Không được để trống; giá trị phải duy nhất |
-| `fullName` | Chuỗi | Có | Không được để trống; hỗ trợ tiếng Việt có dấu |
-| `householdId` | Số nguyên | Có | Phải tham chiếu đến hộ gia đình tồn tại |
-| `relationshipToHead` | Chuỗi | Có | Phải thuộc danh mục quan hệ đã được thống nhất |
+```json
+{
+  "residentCode": "CD-002",
+  "fullName": "Trần Thị Bình",
+  "householdId": null,
+  "relationshipToHead": null
+}
+```
 
-**Lưu ý:** Giá trị `"Chủ hộ"` trong ví dụ chỉ mang tính minh họa. Nhóm cần thống nhất danh mục quan hệ với chủ hộ và cách thức lưu trữ, bao gồm mã danh mục hoặc giá trị văn bản có kiểm soát.
+Trường hợp này sử dụng được khi tạo hồ sơ cho người sẽ đăng ký tạm trú. Nó cũng có thể phục vụ hồ sơ nhân thân chưa được liên kết hộ.
 
-### 2.3. Quy tắc xử lý
+### 5.4. Kiểm tra đầu vào
 
-1. Kiểm tra trạng thái đăng nhập, quyền thêm hồ sơ cư dân và tính hợp lệ của CSRF token.
-2. Kiểm tra tính đầy đủ và hợp lệ của dữ liệu đầu vào.
-3. Kiểm tra mã cư dân chưa tồn tại trong hệ thống.
-4. Kiểm tra sự tồn tại của hộ gia đình được liên kết.
-5. Kiểm tra quan hệ với chủ hộ có thuộc danh mục hợp lệ hay không.
-6. Tạo hồ sơ cư dân và thiết lập liên kết với hộ gia đình tương ứng.
-7. Ghi nhật ký thao tác thêm mới hồ sơ.
-8. Commit transaction và trả về thông tin hồ sơ vừa được tạo.
+| Trường | Bắt buộc | Quy tắc |
+|---|---|---|
+| `residentCode` | Có | Không rỗng, tối đa 30 ký tự, duy nhất |
+| `fullName` | Có | Không rỗng, tối đa 120 ký tự, hỗ trợ tiếng Việt |
+| `householdId` | Phải có trường | `null` hoặc ID hộ tồn tại |
+| `relationshipToHead` | Phải có trường | `null` hoặc mã quan hệ hợp lệ; nhất quán với hộ |
 
-**Các ràng buộc nghiệp vụ:**
+Các trường hồ sơ mở rộng như ngày sinh, số định danh và điện thoại chưa nằm trong request tối thiểu này. Nếu bổ sung, cần cập nhật hợp đồng trước khi frontend sử dụng.
 
-- Mã cư dân phải có ràng buộc duy nhất (`UNIQUE`) tại cơ sở dữ liệu nhằm bảo đảm tính toàn vẹn dữ liệu, kể cả khi hai request đồng thời sử dụng cùng một mã cư dân.
-- Việc tạo hồ sơ cư dân không đồng nghĩa với việc tạo tài khoản đăng nhập.
-- Việc tạo hồ sơ ban đầu không tự động được xem là ghi nhận sự kiện chuyển đến. Nếu cần ghi nhận biến động cư trú, hệ thống phải sử dụng quy trình nghiệp vụ thuộc **US-06**.
+### 5.5. Luồng xử lý
 
-### 2.4. Phản hồi thành công
+1. Kiểm tra phiên, quyền và CSRF.
+2. Kiểm tra dữ liệu và mã cư dân duy nhất.
+3. Kiểm tra cặp hộ–quan hệ.
+4. Tạo hồ sơ nhân thân.
+5. Nếu có hộ, tạo liên kết cư trú ban đầu theo quy tắc chung.
+6. Ghi nhật ký.
+7. Commit và trả hồ sơ.
 
-**HTTP Status:** `201 Created`
+Các bước lưu hồ sơ, liên kết và nhật ký phải nằm trong cùng transaction.
 
-**Response Body:**
+Nếu không có hộ:
+
+- Chỉ tạo hồ sơ nhân thân.
+- Không tạo dòng cư trú chính.
+- Không tạo đăng ký tạm trú/tạm vắng.
+- Không tạo tài khoản đăng nhập.
+
+Nếu có hộ, ngày bắt đầu liên kết ban đầu phải tuân theo quy tắc dữ liệu khởi tạo đã được nhóm chốt. Không tự lấy ngày tạo hồ sơ làm ngày chuyển đến thực tế khi chưa có quyết định nghiệp vụ.
+
+### 5.6. Không tạo trùng người
+
+Mã cư dân có UNIQUE tại database.
+
+Trước khi tạo hồ sơ, frontend hỗ trợ tra cứu hồ sơ đã có. Không dùng họ tên làm khóa duy nhất vì nhiều người có thể trùng tên.
+
+Nếu người đó đã có hồ sơ, sử dụng hồ sơ cũ cho các nghiệp vụ cư trú tiếp theo.
+
+### 5.7. Response có hộ
+
+```http
+201 Created
+```
 
 ```json
 {
@@ -86,153 +177,260 @@ Content-Type: application/json
   "residentCode": "CD-001",
   "fullName": "Nguyễn Văn An",
   "householdId": 101,
-  "relationshipToHead": "Chủ hộ"
+  "householdCode": "HO-001",
+  "relationshipToHead": "CON"
 }
 ```
 
-### 2.5. Các trường hợp lỗi
+### 5.8. Response chưa có hộ
 
-| HTTP Status | Mã lỗi | Mô tả |
-|---|---|---|
-| `400` | `VALIDATION_ERROR` | Dữ liệu đầu vào bị thiếu hoặc không hợp lệ |
-| `400` | `INVALID_HOUSEHOLD_REFERENCE` | Hộ gia đình được chọn không tồn tại |
-| `401` | `UNAUTHENTICATED` | Phiên đăng nhập không hợp lệ hoặc đã hết hạn |
-| `403` | `FORBIDDEN` | Người dùng không có quyền thực hiện thao tác |
-| `403` | `CSRF_INVALID` | Kiểm tra CSRF không thành công |
-| `409` | `RESIDENT_CODE_ALREADY_EXISTS` | Mã cư dân đã tồn tại trong hệ thống |
-| `500` | `INTERNAL_ERROR` | Hệ thống gặp lỗi ngoài dự kiến |
-
-**Ví dụ phản hồi khi hộ gia đình không tồn tại:**
+```http
+201 Created
+```
 
 ```json
 {
-  "code": "INVALID_HOUSEHOLD_REFERENCE",
-  "message": "Không thể tạo hồ sơ cư dân vì hộ gia đình được chọn không tồn tại.",
-  "fieldErrors": {
-    "householdId": "Vui lòng chọn một hộ gia đình hợp lệ."
-  }
+  "id": 502,
+  "residentCode": "CD-002",
+  "fullName": "Trần Thị Bình",
+  "householdId": null,
+  "householdCode": null,
+  "relationshipToHead": null
 }
 ```
 
-### 2.6. Quản lý transaction
+## 6. API cập nhật hồ sơ cư dân
 
-Các thao tác tạo hồ sơ cư dân, thiết lập liên kết với hộ gia đình và ghi nhật ký phải được thực hiện trong cùng một transaction nếu cùng sử dụng một cơ sở dữ liệu.
-
-Nếu bất kỳ thao tác nào thất bại, hệ thống phải rollback toàn bộ transaction để tránh lưu trữ dữ liệu không hoàn chỉnh hoặc không nhất quán.
-
-### 2.7. Các tình huống kiểm thử
-
-| Trường hợp kiểm thử | Kết quả mong đợi |
-|---|---|
-| Dữ liệu đầu vào hợp lệ | Trả về `201 Created` và tạo hồ sơ thành công |
-| Mã cư dân đã tồn tại | Trả về `409 Conflict` |
-| Thiếu họ tên hoặc quan hệ với chủ hộ | Trả về `400 Bad Request`, chỉ rõ trường bị lỗi |
-| Hộ gia đình không tồn tại | Trả về `400 Bad Request`, không tạo hồ sơ |
-| Họ tên chứa ký tự tiếng Việt có dấu | Lưu trữ và trả về dữ liệu chính xác |
-| Hai request đồng thời sử dụng cùng mã cư dân | Chỉ một hồ sơ được tạo thành công |
-| Người dùng không có quyền hoặc CSRF không hợp lệ | Trả về `403 Forbidden`, không tạo hồ sơ |
-| Thao tác ghi nhật ký thất bại | Rollback toàn bộ transaction |
-
----
-
-## 3. API cập nhật hồ sơ cư dân
-
-### 3.1. Phương thức và đường dẫn
+### 6.1. Endpoint
 
 ```http
 PUT /api/residents/{residentId}
 Content-Type: application/json
 ```
 
-Trong đó, `residentId` là ID của hồ sơ cư dân cần cập nhật.
+### 6.2. Phạm vi
 
-### 3.2. Dữ liệu đầu vào
+Cho phép cập nhật:
 
-API này cho phép cập nhật thông tin của cư dân trong phạm vi hộ gia đình hiện tại.
+- Họ tên.
+- Quan hệ với chủ hộ trong hộ cư trú chính hiện tại, nếu có.
 
-**Request Body:**
+Không cho cập nhật qua endpoint này:
+
+- ID hoặc mã cư dân.
+- Hộ cư trú chính.
+- Ngày chuyển đến/chuyển đi.
+- Dữ liệu đăng ký tạm trú/tạm vắng.
+
+Việc chuyển hộ hoặc thiết lập cư trú chính sau khi tạo hồ sơ không có hộ được thực hiện qua nghiệp vụ US-06.
+
+### 6.3. Request có hộ hiện tại
 
 ```json
 {
   "fullName": "Nguyễn Văn An",
-  "relationshipToHead": "Chủ hộ"
+  "relationshipToHead": "CON"
 }
 ```
 
-**Quy định các trường dữ liệu:**
-
-| Trường | Kiểu dữ liệu | Bắt buộc | Quy tắc kiểm tra |
-|---|---|---|---|
-| `fullName` | Chuỗi | Có | Không được để trống |
-| `relationshipToHead` | Chuỗi | Có | Phải thuộc danh mục quan hệ hợp lệ |
-
-**Các ràng buộc nghiệp vụ:**
-
-- Không cho phép cập nhật các trường `id` và `residentCode`.
-- Không cho phép thay đổi `householdId` thông qua API cập nhật hồ sơ thông thường.
-- Việc cập nhật không được làm thay đổi lịch sử cư trú của cư dân.
-
-**Đề xuất phân định với US-06:**
-
-Việc chuyển cư dân sang hộ gia đình khác có thể ảnh hưởng đến lịch sử cư trú. Vì vậy, thao tác này cần được thực hiện thông qua quy trình quản lý biến động cư trú thuộc **US-06**, thay vì cập nhật trực tiếp trường `householdId`.
-
-Quyết định trên cần được nhóm thống nhất khi hoàn thiện thiết kế US-06.
-
-Trong trường hợp nhóm cho phép điều chỉnh liên kết hộ gia đình nhằm sửa dữ liệu nhập sai, cần thiết kế riêng quy trình thao tác, quyền truy cập và cơ chế ghi nhật ký phù hợp.
-
-### 3.3. Quy tắc xử lý
-
-1. Kiểm tra trạng thái đăng nhập, quyền cập nhật hồ sơ cư dân và tính hợp lệ của CSRF token.
-2. Kiểm tra sự tồn tại của hồ sơ cư dân theo `residentId`.
-3. Kiểm tra tính đầy đủ và hợp lệ của dữ liệu đầu vào.
-4. Cập nhật các trường thông tin được phép chỉnh sửa.
-5. Giữ nguyên mã cư dân, liên kết hộ gia đình và lịch sử cư trú.
-6. Ghi nhật ký thay đổi, bao gồm giá trị trước và sau của các trường được cập nhật.
-7. Commit transaction và trả về thông tin hồ sơ sau khi cập nhật.
-
-**Lưu ý về tính nhất quán dữ liệu:**
-
-Nếu việc thay đổi quan hệ với chủ hộ thành `"Chủ hộ"` ảnh hưởng đến thông tin chủ hộ được lưu trong bảng hộ gia đình, hệ thống phải xử lý theo quy tắc nghiệp vụ đã thống nhất.
-
-Các thay đổi liên quan phải được thực hiện trong cùng một transaction, bảo đảm không xảy ra tình trạng thông tin chủ hộ giữa các bảng dữ liệu không nhất quán.
-
-### 3.4. Phản hồi thành công
-
-**HTTP Status:** `200 OK`
-
-**Response Body:**
+### 6.4. Request chưa có hộ hiện tại
 
 ```json
 {
-  "id": 501,
-  "residentCode": "CD-001",
-  "fullName": "Nguyễn Văn An",
-  "householdId": 101,
-  "relationshipToHead": "Chủ hộ"
+  "fullName": "Trần Thị Bình",
+  "relationshipToHead": null
 }
 ```
 
-### 3.5. Các trường hợp lỗi
+Hai trường đều phải xuất hiện. Backend kiểm tra quan hệ theo dữ liệu cư trú mới nhất:
 
-| HTTP Status | Mã lỗi | Mô tả |
+- Có hộ hiện tại: quan hệ phải hợp lệ và không rỗng.
+- Không có hộ hiện tại: quan hệ phải là `null`.
+
+Không nhận `householdId` trong request cập nhật.
+
+### 6.5. Thay đổi quan hệ và chủ hộ
+
+- Sửa quan hệ trong cùng hộ không được tạo giả sự kiện chuyển đi/chuyển đến.
+- Nếu tác động đến người giữ vai trò chủ hộ, phải kiểm tra tính nhất quán toàn hộ.
+- Không cho tạo hai chủ hộ hiện tại.
+- Không âm thầm bỏ chủ hộ hiện tại khi chưa có quy trình thay thế phù hợp.
+- Thay đổi phải có nhật ký giá trị trước và sau.
+
+Nếu yêu cầu cập nhật cần đổi chủ hộ nhưng chưa đáp ứng quy trình đã chốt, trả lỗi xung đột và hướng dẫn người dùng thực hiện đúng quy trình.
+
+Thiết kế lưu lịch sử quan hệ/chủ hộ phải được Hưng đối chiếu trước khi triển khai phần cập nhật này.
+
+### 6.6. Luồng xử lý
+
+1. Kiểm tra xác thực, quyền và CSRF.
+2. Tìm hồ sơ.
+3. Đọc liên kết hộ hiện tại.
+4. Kiểm tra dữ liệu và quy tắc quan hệ/chủ hộ.
+5. Cập nhật hồ sơ và dữ liệu liên quan.
+6. Ghi nhật ký.
+7. Commit và trả kết quả.
+
+Backend cần kiểm soát trường hợp hộ hoặc chủ hộ thay đổi đồng thời, tránh kiểm tra trên dữ liệu cũ rồi ghi sai quan hệ.
+
+### 6.7. Response
+
+Trả `200 OK` với cấu trúc hồ sơ như response tạo.
+
+Hộ hiện tại và mã cư dân được giữ nguyên bởi thao tác này.
+
+## 7. Luồng người tạm trú chưa có hồ sơ
+
+1. Nhân sự tra cứu xem người đó đã có hồ sơ chưa.
+2. Nếu đã có, chọn hồ sơ hiện có.
+3. Nếu chưa có, tạo qua `POST /api/residents` với:
+   - `householdId = null`.
+   - `relationshipToHead = null`.
+4. Backend trả `residentId`.
+5. Frontend quay lại form US-07, chọn hồ sơ vừa tạo.
+6. Chọn hộ tiếp nhận và lưu đăng ký tạm trú.
+
+Hộ tiếp nhận chỉ được lưu trong đăng ký tạm trú, không tự trở thành hộ cư trú chính.
+
+Tạo hồ sơ và tạo đăng ký là hai request độc lập:
+
+- Nếu bước đăng ký thất bại, hồ sơ đã tạo vẫn tồn tại.
+- Frontend giữ ID để thử lại, không tạo thêm người mới.
+- Không hiển thị đã đăng ký tạm trú thành công chỉ vì tạo hồ sơ thành công.
+
+## 8. Tra cứu và hiển thị
+
+Các API đọc được mô tả trong `api-search.md`:
+
+```http
+GET /api/residents
+GET /api/residents/{residentId}
+```
+
+Cần đồng bộ các quy tắc:
+
+- Hồ sơ chưa có hộ chính vẫn tra cứu được khi không lọc theo hộ.
+- Khi lọc theo hộ cư trú chính, không tự đưa người chỉ tạm trú tại hộ vào danh sách thành viên chính.
+- Các trường hộ và quan hệ có thể là `null`.
+- Frontend hiển thị “Chưa có hộ cư trú chính” thay vì coi `null` là lỗi.
+- Tình trạng tạm trú/tạm vắng được xác định từ đăng ký liên quan.
+
+## 9. Mã lỗi
+
+| HTTP | Mã lỗi | Tình huống |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | Dữ liệu không hợp lệ hoặc chứa trường không được phép cập nhật |
-| `401` | `UNAUTHENTICATED` | Phiên đăng nhập không hợp lệ hoặc đã hết hạn |
-| `403` | `FORBIDDEN` | Người dùng không có quyền cập nhật |
-| `403` | `CSRF_INVALID` | Kiểm tra CSRF không thành công |
-| `404` | `RESIDENT_NOT_FOUND` | Không tìm thấy hồ sơ cư dân theo ID |
-| `409` | `RESIDENT_UPDATE_CONFLICT` | Xung đột với quy tắc nghiệp vụ liên quan đến chủ hộ |
-| `500` | `INTERNAL_ERROR` | Hệ thống gặp lỗi ngoài dự kiến |
+| `400` | `VALIDATION_ERROR` | Thiếu trường, sai kiểu, độ dài hoặc enum |
+| `400` | `INVALID_HOUSEHOLD_REFERENCE` | Hộ được chọn không tồn tại |
+| `401` | `UNAUTHENTICATED` | Phiên không hợp lệ |
+| `403` | `FORBIDDEN` | Thiếu quyền |
+| `403` | `CSRF_INVALID` | CSRF không hợp lệ |
+| `404` | `RESIDENT_NOT_FOUND` | Không tìm thấy hồ sơ để cập nhật |
+| `409` | `RESIDENT_CODE_ALREADY_EXISTS` | Trùng mã cư dân |
+| `409` | `HOUSEHOLD_HEAD_CONFLICT` | Thay đổi gây xung đột chủ hộ |
+| `409` | `RESIDENCE_CONTEXT_CONFLICT` | Dữ liệu không phù hợp liên kết cư trú hiện tại |
+| `500` | `INTERNAL_ERROR` | Lỗi ngoài dự kiến |
 
-### 3.6. Các tình huống kiểm thử
+Ví dụ cặp hộ–quan hệ không hợp lệ:
 
-| Trường hợp kiểm thử | Kết quả mong đợi |
-|---|---|
-| Dữ liệu cập nhật hợp lệ | Trả về `200 OK` và lưu dữ liệu chính xác |
-| Yêu cầu thay đổi mã cư dân | Trả về `400 Bad Request` |
-| Yêu cầu thay đổi hộ gia đình qua API này | Trả về `400 Bad Request` theo phương án phân định đã đề xuất |
-| Họ tên bị bỏ trống | Trả về `400 Bad Request` |
-| Hồ sơ cư dân không tồn tại | Trả về `404 Not Found` |
-| Cập nhật thông tin thành công | Giữ nguyên mã cư dân và lịch sử cư trú |
-| Thay đổi quan hệ chủ hộ gây mất nhất quán | Từ chối cập nhật theo quy tắc nghiệp vụ |
-| Thao tác ghi nhật ký thất bại | Rollback toàn bộ transaction |
+```json
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Thông tin hộ cư trú chính và quan hệ chưa nhất quán.",
+  "fieldErrors": {
+    "relationshipToHead": "Không chọn quan hệ với chủ hộ khi chưa có hộ cư trú chính."
+  }
+}
+```
+
+Không trả SQL, stack trace hoặc thông tin cấu hình nội bộ.
+
+## 10. Hướng dẫn frontend
+
+### Form tạo
+
+- Cho chọn có hoặc chưa có hộ cư trú chính.
+- Nếu có hộ: bắt buộc chọn hộ và quan hệ.
+- Nếu chưa có hộ: gửi cả hai trường là `null`.
+- Tra cứu hồ sơ cũ trước khi tạo người mới.
+- Không dùng hộ tiếp nhận tạm trú để tự điền hộ cư trú chính.
+
+### Form sửa
+
+- Mã cư dân chỉ đọc.
+- Hiển thị hộ hiện tại nhưng không cho chuyển hộ qua form sửa hồ sơ.
+- Nếu chưa có hộ, trường quan hệ không được chọn.
+- Lỗi từ backend phải được hiển thị rõ, giữ dữ liệu nhập để sửa.
+
+### Quay lại đăng ký US-07
+
+Sau khi tạo hồ sơ thành công, giữ `residentId` để chọn người vừa tạo. Nếu đăng ký thất bại, không tạo lại hồ sơ.
+
+## 11. Yêu cầu đồng bộ database
+
+Mô hình của Hưng lưu:
+
+- Hồ sơ trong `cu_dan`.
+- Liên kết hộ theo giai đoạn trong `lich_su_cu_tru`.
+- Đăng ký tạm trú/tạm vắng trong bảng riêng.
+
+Với hồ sơ chưa có hộ chính:
+
+- Có dòng `cu_dan`.
+- Chưa có dòng cư trú chính.
+- Chỉ thêm đăng ký tạm trú khi US-07 được lưu thành công.
+
+Không cần thêm cột `id_ho` trực tiếp vào `cu_dan` chỉ để khớp JSON.
+
+Cần kiểm tra trigger hiện tại có cho cập nhật quan hệ đúng quy trình hay không; không giữ trigger cấm sửa quan hệ trong khi API lại cho phép mà thiếu cơ chế thay thế.
+
+## 12. Điều chỉnh Acceptance Criteria liên quan
+
+Điều chỉnh điều kiện tạo hồ sơ:
+
+- Cho phép tạo với mã duy nhất và họ tên hợp lệ khi chưa có hộ chính; hộ và quan hệ cùng để trống.
+- Nếu có hộ chính, hộ phải tồn tại và quan hệ phải hợp lệ.
+- Từ chối dữ liệu chỉ có một trong hai trường hộ hoặc quan hệ.
+- Không tự tạo liên kết cư trú chính từ đăng ký tạm trú.
+
+Giữ các yêu cầu:
+
+- Không trùng mã cư dân.
+- Không sửa mã khi cập nhật.
+- Kiểm tra quyền và ghi nhật ký.
+- Giữ hồ sơ và lịch sử khi chuyển đi.
+
+Cập nhật AC và bảng truy vết liên quan trong bộ tài liệu yêu cầu. Không tạo thêm User Story hoặc RAW chỉ vì điều chỉnh hợp đồng này.
+
+## 13. Tình huống kiểm thử
+
+| Mã | Tình huống | Kết quả mong đợi |
+|---|---|---|
+| RES-01 | Tạo hồ sơ có hộ và quan hệ hợp lệ | Tạo hồ sơ và liên kết ban đầu |
+| RES-02 | Tạo hồ sơ với hộ và quan hệ cùng null | Tạo hồ sơ nhân thân, chưa có liên kết hộ |
+| RES-03 | Có hộ nhưng thiếu quan hệ | Trả `400` |
+| RES-04 | Không có hộ nhưng gửi quan hệ | Trả `400` |
+| RES-05 | Hộ không tồn tại | Trả `400`, không tạo hồ sơ |
+| RES-06 | Trùng mã cư dân | Trả `409` |
+| RES-07 | Họ tên rỗng hoặc quá dài | Trả `400` |
+| RES-08 | Tạo hồ sơ rồi đăng ký tạm trú | Dùng đúng hồ sơ đã tạo |
+| RES-09 | Đăng ký tạm trú thất bại sau tạo hồ sơ | Hồ sơ vẫn có; không tạo bản sao khi thử lại |
+| RES-10 | Người chỉ tạm trú tại hộ | Không tự thành thành viên cư trú chính |
+| RES-11 | Sửa họ tên hợp lệ | Giữ mã và hộ hiện tại |
+| RES-12 | Gửi đổi hộ qua PUT hồ sơ | Trả `400` |
+| RES-13 | Sửa quan hệ trong cùng hộ | Không tạo giả chuyển đi/chuyển đến |
+| RES-14 | Thay đổi gây xung đột chủ hộ | Trả `409`, không lưu dở |
+| RES-15 | Hồ sơ chưa có hộ | Tra cứu được, hiển thị trạng thái phù hợp |
+| RES-16 | Thiếu quyền hoặc CSRF không hợp lệ | Bị từ chối |
+| RES-17 | Lỗi ghi liên kết hoặc nhật ký | Rollback transaction tạo/cập nhật |
+| RES-18 | Hai request tạo cùng mã | Chỉ tạo một hồ sơ |
+
+## 14. Tổng hợp endpoint
+
+| Phương thức | Endpoint | Chức năng |
+|---|---|---|
+| `POST` | `/api/residents` | Tạo hồ sơ, có hoặc chưa có hộ chính |
+| `PUT` | `/api/residents/{residentId}` | Cập nhật thông tin được phép sửa |
+
+Các API đọc và tìm kiếm được mô tả trong `api-search.md`.
+
+Tài liệu ghi nhận hợp đồng API, chưa xác nhận endpoint, thay đổi AC hoặc phần tích hợp database đã hoàn tất.
