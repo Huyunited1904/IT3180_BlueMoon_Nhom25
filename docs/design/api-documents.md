@@ -2,178 +2,174 @@
 
 ## 1. Mục đích và phạm vi
 
-Tài liệu mô tả API cung cấp dữ liệu cho hai loại chứng từ:
+Tài liệu mô tả API cung cấp dữ liệu cho:
 
-- **US-12:** thông báo thu tiền của một hộ cho một khoản phải thu.
-- **US-13:** biên nhận của một giao dịch thu tiền đã được ghi nhận.
+- **US-12:** xem và in thông báo thu tiền.
+- **US-13:** xem, in và in lại biên nhận.
 
-Biên nhận hỗ trợ cả:
+Biên nhận hỗ trợ giao dịch thu bắt buộc và đóng góp tự nguyện.
 
-- Thu phí bắt buộc.
-- Đóng góp tự nguyện.
+Backend trả JSON. Frontend dựng bản xem trước và sử dụng chức năng in của trình duyệt.
 
-Backend trả JSON. Frontend dựng mẫu xem trước và sử dụng chức năng in của trình duyệt.
-
-**Trạng thái:** bản thiết kế đề xuất, cần đối chiếu schema, ma trận quyền và mẫu chứng từ trước khi triển khai.
+**Trạng thái:** hợp đồng thiết kế phục vụ triển khai. Chưa xác nhận các endpoint đã được lập trình hoặc kiểm thử hoàn tất.
 
 ## 2. Căn cứ yêu cầu
 
 | Mã | Nội dung áp dụng |
 |---|---|
-| US-09 | Cung cấp khoản phải thu và căn cứ tính phí |
-| US-10 | Cung cấp giao dịch đóng tiền bắt buộc |
-| US-11 | Cung cấp giao dịch đóng góp tự nguyện |
-| US-12 | Xem và in thông báo thu tiền |
-| US-13 | Xem, in và in lại biên nhận |
-| US-14 | Thể hiện đúng giao dịch đã hủy |
-| NFR-002 | Kiểm tra xác thực và quyền tại backend |
-| NFR-007 | Hiển thị tiếng Việt, tiền và thông báo rõ ràng |
+| US-09 | Khoản phải thu và căn cứ tính phí |
+| US-10 | Giao dịch thu tiền bắt buộc |
+| US-11 | Giao dịch đóng góp tự nguyện |
+| US-12 | Thông báo thu tiền |
+| US-13 | Biên nhận và in lại |
+| US-14 | Trạng thái và thông tin hủy giao dịch |
+| NFR-002 | Kiểm tra xác thực và quyền |
+| NFR-007 | Hiển thị tiếng Việt, số tiền và lỗi rõ ràng |
 
-## 3. Nguyên tắc chung
+## 3. Nguyên tắc nghiệp vụ
 
-### 3.1. Chứng từ không tạo giao dịch
+### 3.1. Xem hoặc in không tạo giao dịch
 
-Các endpoint trong tài liệu sử dụng `GET` và không làm thay đổi dữ liệu nghiệp vụ.
+Các endpoint sử dụng GET và không thay đổi dữ liệu nghiệp vụ.
 
-Xem, tải lại hoặc in chứng từ không được:
+Xem, tải lại hoặc in không được:
 
 - Tạo khoản phải thu mới.
 - Tạo giao dịch thu tiền mới.
 - Thay đổi số tiền đã thu.
-- Hủy hoặc khôi phục giao dịch.
 - Sinh lại mã giao dịch.
+- Hủy hoặc khôi phục giao dịch.
 
-Không yêu cầu `Idempotency-Key` cho các API đọc này.
+Không yêu cầu `Idempotency-Key` cho các endpoint đọc chứng từ.
 
-### 3.2. Không nhận số tiền từ frontend để dựng chứng từ
+### 3.2. Backend xác định nội dung chứng từ
 
 Frontend chỉ gửi ID đối tượng cần xem.
 
-Backend tự truy vấn và xác định:
+Backend truy vấn và xác định thông tin hộ, khoản thu, kỳ/đợt, số tiền, người thu và trạng thái.
 
-- Hộ liên quan.
-- Khoản thu và kỳ/đợt.
-- Số tiền.
-- Người thu.
-- Trạng thái thanh toán hoặc trạng thái hủy.
+Không nhận số tiền hoặc trạng thái do frontend tự cung cấp để dựng chứng từ chính thức.
 
-Không tin các trường số tiền, chủ hộ hoặc trạng thái do frontend tự truyền để tạo nội dung chính thức.
+### 3.3. Nguồn dữ liệu
 
-### 3.3. Phân biệt dữ liệu gốc và dữ liệu hiện tại
-
-| Dữ liệu | Nguồn sử dụng |
+| Nội dung | Nguồn |
 |---|---|
-| Diện tích tính khoản phải thu | Snapshot tại thời điểm lập khoản phải thu |
-| Đơn giá tính khoản phải thu | Snapshot tại thời điểm lập khoản phải thu |
-| Hạn đóng | Giá trị áp dụng đã lưu trên khoản phải thu |
-| Số tiền một lần đóng | Giao dịch gốc |
-| Ngày thu, người thu | Giao dịch gốc và tài khoản liên quan |
-| Số đã thu/còn phải thu hiện tại | Các giao dịch còn hiệu lực tại thời điểm đọc |
-| Trạng thái hủy | Bản ghi hủy giao dịch |
-| Tên chủ hộ, tên khoản thu | Dữ liệu hiện tại nếu chưa có snapshot lịch sử |
+| Diện tích và đơn giá áp dụng | Snapshot khoản phải thu |
+| Hạn đóng | Giá trị đã lưu trên khoản phải thu |
+| Tiền một lần đóng | Giao dịch gốc |
+| Thời điểm và tài khoản thu | Giao dịch gốc |
+| Tổng đã thu/còn phải thu | Giao dịch còn hiệu lực tại thời điểm đọc |
+| Trạng thái hủy | Bản ghi hủy |
+| Tên chủ hộ, khoản thu, người thu | Dữ liệu hiện có nếu chưa lưu snapshot |
 
-Không dùng diện tích hiện tại của căn hộ để tính lại một khoản phải thu cũ.
+Không dùng diện tích hiện tại để tính lại khoản phải thu cũ.
 
-Không mô tả tên hoặc số dư hiện tại như dữ liệu đã được lưu nguyên trạng tại thời điểm phát hành nếu database chưa hỗ trợ việc đó.
+Thông tin tên hiển thị chưa có snapshot không được mô tả như bản lưu bất biến tại thời điểm phát hành.
 
-### 3.4. In lại và lưu trữ bản phát hành
+### 3.4. Giới hạn in lại
 
-Thiết kế này cho phép dựng lại chứng từ từ dữ liệu đang lưu, không lưu riêng mỗi lần phát hành thành một chứng từ bất biến.
+Thiết kế hiện tại dựng chứng từ từ dữ liệu đang lưu, chưa lưu riêng từng phiên bản phát hành.
 
 Do đó:
 
-- Mã giao dịch, số tiền giao dịch và thời điểm thu được giữ theo bản ghi gốc.
-- Trạng thái hủy và số dư hiện tại có thể thay đổi giữa hai lần xem.
-- Tên hiển thị có thể thay đổi nếu hồ sơ nguồn được sửa và chưa có snapshot.
+- Mã giao dịch và số tiền giao dịch giữ nguyên.
+- Trạng thái hủy có thể thay đổi.
+- Số dư hiện tại có thể thay đổi sau các lần đóng tiếp theo.
+- Tên hiển thị có thể thay đổi nếu hồ sơ nguồn được sửa.
 
-Nếu nhóm yêu cầu in lại đúng hoàn toàn bản phát hành ban đầu, phải bổ sung thiết kế lưu snapshot hoặc phiên bản chứng từ riêng.
+Yêu cầu in lại đúng hoàn toàn bản phát hành ban đầu cần thiết kế snapshot hoặc phiên bản chứng từ riêng.
 
-## 4. Quy ước dữ liệu và bảo mật
+## 4. Quy ước và quyền truy cập
 
-### 4.1. Định dạng
+### 4.1. Dữ liệu
 
-- Endpoint bắt đầu bằng `/api`.
-- Response sử dụng JSON, tên trường `camelCase`.
+- JSON, tên trường `camelCase`.
 - ID là số nguyên lớn hơn `0`.
-- Ngày dùng `YYYY-MM-DD`.
-- Thời điểm dùng ISO 8601 có thông tin múi giờ.
-- Tiền sử dụng đơn vị VND.
-- Backend xử lý tiền bằng kiểu số chính xác.
+- Ngày sử dụng `YYYY-MM-DD`.
+- Thời điểm sử dụng ISO 8601 có múi giờ.
+- Quy ước múi giờ: `Asia/Ho_Chi_Minh`.
+- Tiền sử dụng VND và kiểu số chính xác.
+- Với giao dịch tạo mới theo hợp đồng hiện tại, số tiền là số nguyên đồng.
 
-Các ví dụ sử dụng múi giờ `Asia/Ho_Chi_Minh`.
+`generatedAt` là thời điểm backend dựng phản hồi, không phải thời điểm thu hoặc xác nhận máy in đã in thành công.
 
-`generatedAt` là thời điểm backend dựng phản hồi, không phải thời điểm thu tiền hoặc thời điểm máy in thực sự in.
+### 4.2. Quyền
 
-### 4.2. Xác thực và phân quyền
-
-Tất cả endpoint yêu cầu phiên đăng nhập hợp lệ.
-
-Quyền đọc chứng từ được đề xuất như sau:
+Tất cả endpoint yêu cầu phiên hợp lệ.
 
 | Chứng từ | Có ít nhất một quyền |
 |---|---|
 | Thông báo thu tiền | `FEE_CONFIG`, `PAYMENT_RECORD`, `REPORT_VIEW` |
 | Biên nhận | `PAYMENT_RECORD`, `REPORT_VIEW` |
 
-Ma trận quyền cần được nhóm duyệt. Nếu hệ thống có giới hạn phạm vi dữ liệu theo người dùng, backend phải áp dụng giới hạn đó khi đọc chứng từ.
-
-Ẩn nút in trên frontend không thay thế kiểm tra quyền tại backend.
+Backend kiểm tra quyền và phạm vi dữ liệu trước khi trả chứng từ.
 
 ### 4.3. Bộ nhớ đệm
 
-Đề xuất phản hồi:
+Response sử dụng:
 
 ```http
 Cache-Control: no-store
 ```
 
-Mục đích là tránh dùng lại dữ liệu chứng từ cũ sau khi đăng xuất hoặc sau khi giao dịch đã thay đổi trạng thái.
+Frontend không giữ chứng từ nhạy cảm như dữ liệu dùng chung sau khi đăng xuất.
 
-Không dùng các API GET này để thực hiện thao tác thay đổi nghiệp vụ.
+## 5. Nguồn ID để mở chứng từ
 
-## 5. API thông báo thu tiền
+Các danh sách dùng chung được mô tả trong `api-financial-queries.md`:
 
-### 5.1. Phương thức và đường dẫn
+| Nguồn | Trường sử dụng | Chứng từ |
+|---|---|---|
+| `GET /api/receivables` | `items[].id` | Thông báo thu tiền |
+| `GET /api/transactions` | `items[].id` | Biên nhận |
+| Response ghi nhận thu bắt buộc | ID giao dịch được trả về | Biên nhận |
+| `GET /api/voluntary-contributions` hoặc response tạo đóng góp | `id` giao dịch | Biên nhận tự nguyện |
+
+`id` của đóng góp tự nguyện là ID trong bảng giao dịch chung, không phải ID của một bảng đóng góp riêng.
+
+Frontend không tự suy ra ID từ mã hiển thị và không hard-code ID.
+
+Các API danh sách phải được triển khai trước khi chuyển các màn hình chọn dữ liệu từ mock sang dữ liệu thật.
+
+## 6. API thông báo thu tiền
+
+### 6.1. Endpoint
 
 ```http
 GET /api/receivables/{receivableId}/notice
 ```
 
-### 5.2. Phạm vi
+### 6.2. Phạm vi
 
-Một thông báo tương ứng:
+Một thông báo tương ứng một khoản phải thu:
 
 - Một hộ.
 - Một khoản thu bắt buộc.
 - Một kỳ thu.
-- Một khoản phải thu đã được lập.
 
-Thông báo nhiều khoản hoặc in hàng loạt chưa được thiết kế trong endpoint này.
+Endpoint chưa thiết kế thông báo gộp nhiều khoản hoặc in hàng loạt.
 
-Đóng góp tự nguyện không có khoản phải thu nên không sử dụng endpoint này để tạo thông báo công nợ.
+Khoản tự nguyện không tạo công nợ và không dùng endpoint này để thông báo số tiền bắt buộc phải đóng.
 
-### 5.3. Đầu vào
+### 6.3. Request
 
-| Tham số | Vị trí | Quy tắc |
-|---|---|---|
-| `receivableId` | Path | ID khoản phải thu; lớn hơn `0` |
+`receivableId` là ID khoản phải thu, lớn hơn `0`.
 
 Không có request body.
 
-### 5.4. Luồng xử lý
+### 6.4. Luồng xử lý
 
 1. Kiểm tra xác thực và quyền.
-2. Kiểm tra ID.
-3. Tìm khoản phải thu.
-4. Lấy thông tin hộ, khoản thu và kỳ thu.
-5. Lấy snapshot diện tích, đơn giá và hạn đóng.
-6. Tính tổng tiền các giao dịch còn hiệu lực.
-7. Xác định số còn phải thu và trạng thái thanh toán.
-8. Trả DTO thông báo.
+2. Kiểm tra ID và khoản phải thu.
+3. Lấy thông tin hộ, khoản thu và kỳ.
+4. Lấy snapshot diện tích, đơn giá và hạn đóng.
+5. Tính tổng giao dịch còn hiệu lực.
+6. Xác định số còn phải thu và trạng thái.
+7. Trả DTO.
 
-Các trường tiền trong cùng response phải được đọc/tính nhất quán. Không trả số đã thu từ một thời điểm và số còn thiếu từ một thời điểm khác do thao tác đồng thời.
+Số tiền trong cùng response phải nhất quán. Không đọc số đã thu và số còn thiếu từ các trạng thái dữ liệu khác nhau do thao tác đồng thời.
 
-### 5.5. Phản hồi thành công
+### 6.5. Response
 
 ```http
 200 OK
@@ -184,7 +180,7 @@ Cache-Control: no-store
 ```json
 {
   "documentType": "PAYMENT_NOTICE",
-  "generatedAt": "2026-12-09T15:30:00+07:00",
+  "generatedAt": "2026-12-10T09:30:00+07:00",
   "issuer": {
     "name": "Ban quản trị chung cư BlueMoon"
   },
@@ -221,23 +217,7 @@ Cache-Control: no-store
 }
 ```
 
-### 5.6. Ý nghĩa dữ liệu
-
-| Trường | Ý nghĩa |
-|---|---|
-| `issuer` | Đơn vị hiển thị trên chứng từ, lấy từ cấu hình đã thống nhất |
-| `receivableId` | Khoản phải thu được thông báo |
-| `household` | Hộ liên quan |
-| `calculation` | Căn cứ tính phí đã áp dụng |
-| `amountDue` | Tổng số tiền phải thu |
-| `paidAmount` | Tổng đã thu hợp lệ tại thời điểm đọc |
-| `remainingAmount` | Số còn phải thu tại thời điểm đọc |
-| `dueDate` | Hạn đóng đã lưu trên khoản phải thu |
-| `paymentStatus` | Trạng thái thanh toán |
-| `isOverdue` | Đã qua hạn và vẫn còn phải thu |
-| `currency` | Đơn vị tiền |
-
-Công thức:
+### 6.6. Công thức và trạng thái
 
 ```text
 paidAmount = Tổng giao dịch hợp lệ, chưa bị hủy
@@ -247,70 +227,63 @@ remainingAmount = amountDue - paidAmount
 isOverdue = Hôm nay > dueDate và remainingAmount > 0
 ```
 
-Không ép chênh lệch âm về 0 để che dữ liệu thu vượt.
-
-### 5.7. Trạng thái thanh toán
-
 | Giá trị API | Điều kiện |
 |---|---|
-| `UNPAID` | Chưa có tiền thu hợp lệ |
+| `UNPAID` | Đã thu bằng 0 |
 | `PARTIALLY_PAID` | Đã thu lớn hơn 0 và nhỏ hơn phải thu |
 | `PAID` | Đã thu bằng phải thu |
-| `OVERPAID` | Đã thu lớn hơn phải thu, cần kiểm tra bất thường |
+| `OVERPAID` | Đã thu lớn hơn phải thu |
 
-`OVERPAID` là trạng thái phát hiện dữ liệu bất thường, không phải cho phép thu vượt.
+`OVERPAID` dùng phát hiện dữ liệu bất thường, không phải cho phép thu vượt.
 
-Nếu đã đóng đủ, API vẫn cho xem thông báo với số còn phải thu bằng 0; frontend thể hiện rõ “Đã đóng đủ”.
+Không ép số còn phải thu âm về 0 để che sai lệch.
 
-### 5.8. Cách tính khác
+Khoản đã đóng đủ vẫn xem được thông báo; giao diện thể hiện rõ còn 0 và đã đóng đủ.
 
-| Giá trị API | Giá trị DB | Dữ liệu |
+### 6.7. Cách tính
+
+| API | Database | Dữ liệu |
 |---|---|---|
-| `AREA_BASED` | `THEO_DIEN_TICH` | Có diện tích và đơn giá áp dụng |
-| `FIXED_PER_HOUSEHOLD` | `CO_DINH_MOI_HO` | Diện tích là `null`, số tiền theo mức áp dụng |
+| `AREA_BASED` | `THEO_DIEN_TICH` | Diện tích và đơn giá áp dụng |
+| `FIXED_PER_HOUSEHOLD` | `CO_DINH_MOI_HO` | Diện tích là null, số tiền theo mức áp dụng |
 
-Frontend không mặc định mọi khoản đều có công thức diện tích nhân đơn giá.
+Frontend không mặc định mọi khoản đều tính theo diện tích.
 
-## 6. API biên nhận thu tiền
+## 7. API biên nhận
 
-### 6.1. Phương thức và đường dẫn
+### 7.1. Endpoint
 
 ```http
 GET /api/transactions/{transactionId}/receipt
 ```
 
-### 6.2. Đầu vào
+### 7.2. Request và phạm vi
 
-| Tham số | Vị trí | Quy tắc |
-|---|---|---|
-| `transactionId` | Path | ID giao dịch; lớn hơn `0` |
+- `transactionId` lớn hơn `0`.
+- Không có request body.
+- Một biên nhận tương ứng một giao dịch đã commit.
+- Hỗ trợ giao dịch bắt buộc và tự nguyện.
 
-Không có request body.
+Hai lần đóng tiền là hai giao dịch với hai biên nhận tương ứng.
 
-Một biên nhận tương ứng một giao dịch đã lưu. Hai lần đóng tiền là hai giao dịch và có hai biên nhận tương ứng.
-
-### 6.3. Luồng xử lý
+### 7.3. Luồng xử lý
 
 1. Kiểm tra xác thực và quyền.
-2. Kiểm tra ID.
-3. Tìm giao dịch đã commit.
-4. Lấy hộ, khoản thu, kỳ/đợt và người thu.
-5. Xác định trạng thái hủy.
-6. Nếu là thu bắt buộc, lấy khoản phải thu và số dư hiện tại.
-7. Trả DTO biên nhận.
+2. Tìm giao dịch.
+3. Lấy hộ, khoản thu, kỳ/đợt và người thu.
+4. Xác định trạng thái hủy.
+5. Với thu bắt buộc, lấy tình hình khoản phải thu hiện tại.
+6. Sinh chuỗi tiền bằng chữ từ số tiền giao dịch.
+7. Trả DTO.
 
-Mã dùng trên biên nhận là mã giao dịch đã có. Không sinh mã giao dịch mới khi xem hoặc in.
+Không tạo mã giao dịch mới khi xem hoặc in.
 
-### 6.4. Biên nhận thu bắt buộc
-
-```http
-200 OK
-```
+### 7.4. Response thu bắt buộc
 
 ```json
 {
   "documentType": "PAYMENT_RECEIPT",
-  "generatedAt": "2026-12-09T15:30:00+07:00",
+  "generatedAt": "2026-12-10T09:30:00+07:00",
   "issuer": {
     "name": "Ban quản trị chung cư BlueMoon"
   },
@@ -334,6 +307,7 @@ Mã dùng trên biên nhận là mã giao dịch đã có. Không sinh mã giao 
     "name": "Tháng 11/2026"
   },
   "amount": 300000,
+  "amountInWords": "Ba trăm nghìn đồng chẵn.",
   "currency": "VND",
   "paymentMethod": "CASH",
   "referenceCode": null,
@@ -349,35 +323,53 @@ Mã dùng trên biên nhận là mã giao dịch đã có. Không sinh mã giao 
     "amountDue": 700000,
     "paidAmount": 300000,
     "remainingAmount": 400000,
-    "balanceAsOf": "2026-12-09T15:30:00+07:00"
+    "balanceAsOf": "2026-12-10T09:30:00+07:00"
   },
   "cancellation": null
 }
 ```
 
-### 6.5. Phân biệt tiền giao dịch và số dư
+### 7.5. Số tiền bằng chữ
 
-- `amount`: số tiền của riêng lần đóng được in biên nhận.
-- `receivableSummary`: tình hình khoản phải thu tại thời điểm dựng phản hồi.
-- `balanceAsOf`: thời điểm số dư được xác định.
+`amountInWords`:
+
+- Do backend sinh từ chính trường `amount`.
+- Không nhận từ frontend.
+- Không lấy từ chuỗi mẫu viết sẵn.
+- Sử dụng tiếng Việt và đơn vị đồng.
+- Phải khớp số tiền giao dịch.
+- Không thay đổi số tiền gốc để phục vụ chuyển đổi.
+
+Frontend hiển thị chuỗi backend trả về, không triển khai bộ chuyển đổi độc lập.
+
+Nếu có dữ liệu cũ chứa phần lẻ, backend phải xử lý theo quy tắc được nhóm thống nhất trước khi hỗ trợ in; không âm thầm làm tròn hoặc bỏ phần lẻ.
+
+### 7.6. Tiền giao dịch và số dư hiện tại
+
+| Trường | Ý nghĩa |
+|---|---|
+| `amount` | Tiền của riêng lần đóng |
+| `amountInWords` | Cách đọc số tiền của riêng lần đóng |
+| `receivableSummary` | Tình hình khoản phải thu tại thời điểm đọc |
+| `balanceAsOf` | Thời điểm xác định tình hình thanh toán |
 
 Ví dụ:
 
-- Lần đầu đóng 300.000 đồng.
-- Sau đó đóng tiếp 400.000 đồng.
-- Khi xem lại biên nhận lần đầu, `amount` vẫn là 300.000 đồng.
-- Tổng đã thu hiện tại có thể là 700.000 đồng.
+- Giao dịch đầu là 300.000 đồng.
+- Sau đó hộ đóng thêm 400.000 đồng.
+- Khi mở lại biên nhận đầu, `amount` vẫn là 300.000 đồng.
+- `paidAmount` hiện tại có thể là 700.000 đồng.
 
-Frontend phải ghi rõ “Tình hình thanh toán tại thời điểm tra cứu”, không ghi số dư này thành “Còn thiếu ngay sau lần đóng” nếu chưa có dữ liệu lịch sử chứng minh.
+Nếu hiển thị số dư, frontend ghi rõ “Tình hình thanh toán tại thời điểm tra cứu”.
 
-Nếu mẫu biên nhận không cần số dư hiện tại, có thể không hiển thị khối `receivableSummary`.
+Không ghi “Còn thiếu ngay sau lần đóng” khi chưa lưu và xác định được số dư lịch sử tương ứng.
 
-### 6.6. Biên nhận đóng góp tự nguyện
+### 7.7. Response đóng góp tự nguyện
 
 ```json
 {
   "documentType": "PAYMENT_RECEIPT",
-  "generatedAt": "2026-12-09T15:30:00+07:00",
+  "generatedAt": "2026-12-10T09:30:00+07:00",
   "issuer": {
     "name": "Ban quản trị chung cư BlueMoon"
   },
@@ -388,7 +380,7 @@ Nếu mẫu biên nhận không cần số dư hiện tại, có thể không hi
     "id": 101,
     "householdCode": "HO-001",
     "apartmentCode": "A1201",
-    "headOfHouseholdName": "Nguyễn Văn An"
+    "headOfHouseholdName": null
   },
   "fee": {
     "id": 13,
@@ -401,10 +393,11 @@ Nếu mẫu biên nhận không cần số dư hiện tại, có thể không hi
     "name": "Đợt vận động quỹ khuyến học 2026"
   },
   "amount": 100000,
+  "amountInWords": "Một trăm nghìn đồng chẵn.",
   "currency": "VND",
   "paymentMethod": "CASH",
   "referenceCode": null,
-  "collectedAt": "2026-12-09T14:00:00+07:00",
+  "collectedAt": "2026-12-10T09:00:00+07:00",
   "collectedBy": {
     "id": 3,
     "username": "thuphi01",
@@ -416,29 +409,21 @@ Nếu mẫu biên nhận không cần số dư hiện tại, có thể không hi
 }
 ```
 
-Với đóng góp tự nguyện:
+Với tự nguyện:
 
 - `receivableSummary = null`.
-- Không hiển thị số còn nợ hoặc số còn phải đóng.
-- Mỗi lần đóng góp có biên nhận theo giao dịch riêng.
+- Không hiển thị số nợ hoặc số còn phải đóng.
+- Không tạo khoản phải thu để dựng biên nhận.
 
-### 6.7. Hình thức thu
+### 7.8. Giao dịch đã hủy
 
-| Giá trị API | Ý nghĩa |
-|---|---|
-| `CASH` | Tiền mặt |
-| `BANK_TRANSFER` | Chuyển khoản |
-| `OTHER` | Hình thức khác |
-
-### 6.8. Giao dịch đã hủy
-
-API vẫn cho phép người có quyền xem biên nhận, nhưng phải trả:
+Vẫn cho người có quyền xem, nhưng response phải thể hiện:
 
 ```json
 {
   "transactionStatus": "CANCELLED",
   "cancellation": {
-    "cancelledAt": "2026-12-09T16:00:00+07:00",
+    "cancelledAt": "2026-12-10T10:00:00+07:00",
     "cancelledBy": {
       "id": 1,
       "username": "admin",
@@ -449,94 +434,141 @@ API vẫn cho phép người có quyền xem biên nhận, nhưng phải trả:
 }
 ```
 
-Các trường còn lại giữ theo cấu trúc biên nhận đầy đủ.
+Đoạn trên chỉ minh họa các trường thay đổi; response thực tế giữ đầy đủ cấu trúc biên nhận.
 
-Frontend phải hiển thị rõ “GIAO DỊCH ĐÃ HỦY” trên cả bản xem và bản in. Không được thể hiện như một giao dịch còn hiệu lực.
+Quy tắc:
 
-Không đổi số tiền giao dịch gốc thành 0; trạng thái hủy giải thích vì sao giao dịch không được tính vào tổng thu hợp lệ.
+- Giữ số tiền giao dịch gốc, không đổi thành 0.
+- Bản xem và bản in đều ghi rõ “GIAO DỊCH ĐÃ HỦY”.
+- Không thể hiện giao dịch như còn hiệu lực.
+- Nếu có `receivableSummary`, tổng đã thu hiện tại không bao gồm giao dịch đã hủy.
 
-## 7. Hướng dẫn frontend và in
+## 8. Chủ hộ, người nộp và người thu
 
-### 7.1. Luồng xem và in
+### 8.1. Chủ hộ
 
-1. Người dùng chọn khoản phải thu hoặc giao dịch.
-2. Frontend gọi endpoint tương ứng.
-3. Hiển thị trạng thái đang tải.
-4. Nhận JSON và dựng bản xem trước.
-5. Cho phép in khi dữ liệu hợp lệ đã tải xong.
-6. Gọi chức năng in của trình duyệt.
+`household.headOfHouseholdName`:
 
-Không cần gọi API tạo giao dịch khi bấm in.
+- Là tên chủ hộ hiện tại theo dữ liệu truy vấn.
+- Trả `null` nếu không có chủ hộ hiện tại.
+- Frontend hiển thị “—” khi null.
+- Không coi việc thiếu tên chủ hộ là lý do tự điền tên giả.
+- Không mô tả đây là tên chủ hộ tại thời điểm thu nếu chưa lưu snapshot.
 
-### 7.2. Nội dung thông báo thu tiền
+### 8.2. Người trực tiếp nộp tiền
 
-Tối thiểu thể hiện:
+V1.0 chưa bổ sung `payerName`.
 
-- Đơn vị thông báo.
-- Hộ, căn hộ và tên chủ hộ theo dữ liệu có sẵn.
-- Khoản thu, kỳ thu.
+Phần ký:
+
+```text
+Người nộp tiền
+(Ký, ghi rõ họ tên)
+```
+
+được để trống cho ký tay.
+
+Không tự lấy tên chủ hộ làm tên người trực tiếp nộp thay.
+
+### 8.3. Người thu
+
+Sử dụng:
+
+```json
+{
+  "id": 3,
+  "username": "thuphi01",
+  "fullName": "Nguyễn Văn Bình"
+}
+```
+
+- ID người thu lấy từ giao dịch gốc.
+- Tên hiển thị lấy từ tài khoản liên quan nếu chưa có snapshot.
+- Không dùng người đang mở hoặc in chứng từ thay cho người đã thu.
+- Không trả password hash hoặc dữ liệu xác thực của tài khoản.
+
+## 9. Hướng dẫn frontend và bản in
+
+### 9.1. Luồng thao tác
+
+1. Chọn khoản phải thu hoặc giao dịch từ danh sách.
+2. Gọi endpoint chứng từ.
+3. Hiển thị loading.
+4. Dựng mẫu từ response hợp lệ.
+5. Cho phép in.
+6. Gọi chức năng in trình duyệt.
+
+Không tự tính lại tiền chính thức trên frontend.
+
+### 9.2. Thông báo thu tiền
+
+Thể hiện:
+
+- Đơn vị.
+- Mã hộ, căn hộ và chủ hộ nếu có.
+- Khoản thu và kỳ.
 - Căn cứ tính phí.
-- Số phải thu, đã thu, còn phải thu.
+- Phải thu, đã thu, còn phải thu.
 - Hạn đóng.
 - Thời điểm dựng thông báo.
-- Trạng thái đã đóng đủ hoặc quá hạn nếu có.
+- Trạng thái thanh toán và quá hạn phù hợp.
 
-### 7.3. Nội dung biên nhận
+### 9.3. Biên nhận
 
-Tối thiểu thể hiện:
+Thể hiện:
 
-- Đơn vị thu.
+- Đơn vị.
 - Mã giao dịch.
-- Hộ liên quan.
-- Khoản thu và kỳ/đợt.
-- Số tiền của lần đóng.
-- Hình thức thu.
-- Ngày, thời điểm thu và người thu.
+- Hộ và khoản thu/kỳ.
+- Số tiền lần đóng và `amountInWords`.
+- Hình thức, thời điểm và người thu.
 - Trạng thái hủy nếu có.
-- Khu vực ký theo mẫu nhóm duyệt.
+- Khu vực ký người nộp, người thu theo mẫu.
 
-Không tự lấy tên chủ hộ làm tên người trực tiếp nộp tiền nếu hệ thống chưa thu thập thông tin người nộp.
+Số dư hiện tại là phần bổ sung; nếu hiển thị phải ghi đúng ý nghĩa thời điểm.
 
-Nếu cần in số tiền bằng chữ, phải thống nhất bộ chuyển đổi và kiểm tra khớp với `amount`, không dùng chuỗi viết sẵn trong giao diện.
+### 9.4. Trình bày bản in
 
-### 7.4. Định dạng bản in
-
-- Khổ A4, bố cục đọc được.
-- Ẩn menu, nút thao tác và thông tin debug.
-- Không cắt mất mã giao dịch, số tiền hoặc trạng thái hủy.
+- Khổ A4, chữ đọc được.
+- Ẩn menu, nút và debug.
+- Không cắt mã giao dịch, số tiền, tiền bằng chữ hoặc trạng thái hủy.
 - Dữ liệu giả phải có nhãn “BẢN MẪU” trên bản in.
-- Giữ nguyên trạng thái hủy khi in.
-- Kiểm tra tên dài, tiếng Việt có dấu, số tiền lớn và ngắt trang.
+- Kiểm tra tên dài, tiền lớn, dấu tiếng Việt và ngắt trang.
+- Không bỏ nhãn hủy khi in.
 
-### 7.5. Giới hạn của chức năng in trình duyệt
+### 9.5. Giới hạn xác nhận in
 
-Việc gọi `window.print()` không chứng minh giấy đã được in thành công.
+`window.print()` chỉ mở chức năng in, không chứng minh đã in giấy thành công.
 
-Không tự ghi “đã in thành công” hoặc cập nhật trạng thái phát hành chỉ vì hộp thoại in đã mở.
+Không tự ghi trạng thái “đã in thành công” chỉ vì hộp thoại đã mở.
 
-Nếu in lỗi hoặc người dùng hủy hộp thoại, giao dịch thu tiền đã lưu không bị thay đổi.
+Người dùng hủy in hoặc máy in lỗi không làm thay đổi giao dịch đã lưu.
 
-### 7.6. Dữ liệu thay đổi trong lúc đang xem
+### 9.6. Thay đổi dữ liệu khi đang xem
 
-Thông tin phản ánh trạng thái tại `generatedAt` hoặc `balanceAsOf`.
+Response phản ánh dữ liệu tại thời điểm đọc.
 
-Có thể tải lại trước khi in để lấy dữ liệu mới nhất. Tuy nhiên, giao dịch vẫn có thể bị hủy sau khi dữ liệu đã được tải.
+Có thể tải lại trước khi in để lấy trạng thái mới nhất, nhưng không cam kết bản giấy phản ánh mọi thay đổi xảy ra sau đó.
 
-Không cam kết bản giấy luôn phản ánh mọi thay đổi xảy ra sau thời điểm dựng chứng từ.
+Nếu muốn lưu chứng từ bất biến, cần thiết kế phát hành riêng.
 
-## 8. Mã lỗi
+## 10. Mã lỗi
 
 | HTTP | Mã lỗi | Tình huống |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | ID không đúng định dạng hoặc không hợp lệ |
-| `401` | `UNAUTHENTICATED` | Chưa đăng nhập hoặc phiên không hợp lệ |
-| `403` | `FORBIDDEN` | Không có quyền xem chứng từ |
-| `404` | `RECEIVABLE_NOT_FOUND` | Không tìm thấy khoản phải thu |
-| `404` | `TRANSACTION_NOT_FOUND` | Không tìm thấy giao dịch |
-| `500` | `DOCUMENT_DATA_INCONSISTENT` | Thiếu hoặc mâu thuẫn dữ liệu bắt buộc để dựng chứng từ |
+| `400` | `VALIDATION_ERROR` | ID sai định dạng hoặc không hợp lệ |
+| `401` | `UNAUTHENTICATED` | Phiên không hợp lệ |
+| `403` | `FORBIDDEN` | Thiếu quyền xem |
+| `404` | `RECEIVABLE_NOT_FOUND` | Khoản phải thu không tồn tại |
+| `404` | `TRANSACTION_NOT_FOUND` | Giao dịch không tồn tại |
+| `500` | `DOCUMENT_DATA_INCONSISTENT` | Dữ liệu bắt buộc thiếu hoặc mâu thuẫn |
 | `500` | `INTERNAL_ERROR` | Lỗi ngoài dự kiến |
 
-Giao dịch đã hủy không phải lỗi `404`; trả nội dung với trạng thái `CANCELLED`.
+Giao dịch đã hủy không phải lỗi 404; trả dữ liệu với `CANCELLED`.
+
+Thiếu chủ hộ hiện tại là trường hợp được hỗ trợ bằng null, không tự coi là dữ liệu chứng từ lỗi.
+
+Thiếu số tiền, mã giao dịch hoặc dữ liệu tài chính bắt buộc không được tự điền 0 hoặc chuỗi giả để báo thành công.
 
 Ví dụ:
 
@@ -548,77 +580,73 @@ Ví dụ:
 }
 ```
 
-Khi thiếu dữ liệu quan trọng như số tiền hoặc quan hệ khoản thu, backend không tự điền 0 hay chuỗi giả để báo thành công.
+Không trả SQL, stack trace hoặc cấu hình nội bộ.
 
-Chi tiết kỹ thuật được ghi trong log phù hợp, không trả SQL hoặc stack trace cho người dùng.
+## 11. Đối chiếu database
 
-## 9. Đối chiếu database
-
-| Nội dung chứng từ | Nguồn dữ liệu |
+| Nội dung | Nguồn |
 |---|---|
-| Khoản phải thu | `khoan_phai_thu` |
-| Diện tích, đơn giá, hạn đóng áp dụng | Snapshot trong `khoan_phai_thu` |
-| Số đã thu và còn thiếu | `v_tong_hop_khoan_phai_thu` hoặc truy vấn tương đương |
+| Khoản phải thu và snapshot | `khoan_phai_thu` |
+| Tổng đã thu/còn thiếu | View hoặc truy vấn tổng hợp giao dịch hiệu lực |
 | Giao dịch gốc | `giao_dich_thu` |
-| Trạng thái và lý do hủy | `huy_giao_dich`, `v_giao_dich_thu` |
-| Hộ và căn hộ | `ho_gia_dinh`, `can_ho` |
-| Chủ hộ hiện tại | Mô hình cư trú/chủ hộ sau khi nhóm chốt |
-| Tên khoản thu và kỳ | `khoan_thu`, `ky_thu` |
+| Hủy | `huy_giao_dich`, `v_giao_dich_thu` |
+| Hộ/căn hộ | `ho_gia_dinh`, `can_ho` |
+| Chủ hộ hiện tại | Mô hình chủ hộ/cư trú đã thống nhất |
+| Khoản thu và kỳ | `khoan_thu`, `ky_thu` |
 | Người thu/người hủy | `users` theo FK đã tích hợp |
-| Tên đơn vị | Cấu hình chung của ứng dụng |
+| `amountInWords` | Backend sinh từ số tiền |
+| Tên đơn vị | Cấu hình chung |
 
-Các lưu ý:
+Không cần thêm bảng chỉ để lưu chuỗi tiền bằng chữ.
 
-- Không cần tạo bảng chứng từ mới chỉ để phục vụ xem và in theo thiết kế hiện tại.
-- Không cập nhật bộ đếm tiền khi gọi GET.
-- Không dùng tên chủ hộ hiện tại như một snapshot lịch sử nếu chưa lưu snapshot.
-- Không trả các thông tin nhạy cảm của tài khoản khi lấy thông tin người thu.
-- Nhiều truy vấn trong một lần dựng chứng từ cần bảo đảm tính nhất quán dữ liệu.
+Không cập nhật bộ đếm tiền hoặc trạng thái giao dịch khi gọi GET.
 
-## 10. Tình huống kiểm thử
+Các truy vấn dựng cùng một chứng từ phải bảo đảm tính nhất quán dữ liệu.
+
+## 12. Tình huống kiểm thử
 
 | Mã | Tình huống | Kết quả mong đợi |
 |---|---|---|
-| DOC-01 | Xem thông báo khoản chưa đóng | Đã thu 0, còn đúng số phải thu |
-| DOC-02 | Xem thông báo sau đóng một phần | Các số tiền khớp giao dịch hợp lệ |
-| DOC-03 | Xem thông báo đã đóng đủ | Còn 0, trạng thái đã đóng đủ |
-| DOC-04 | Đổi diện tích hiện tại của căn hộ | Thông báo khoản cũ vẫn dùng snapshot |
-| DOC-05 | Qua hạn nhưng đã đóng đủ | Không báo còn nợ quá hạn |
-| DOC-06 | Xem biên nhận thu bắt buộc | Đúng giao dịch, số tiền và người thu |
-| DOC-07 | Xem biên nhận đóng góp tự nguyện | Không hiển thị công nợ |
-| DOC-08 | Xem lại biên nhận sau lần đóng tiếp theo | Tiền giao dịch gốc giữ nguyên; số dư hiện tại được ghi rõ |
-| DOC-09 | Xem/in giao dịch đã hủy | Thể hiện rõ đã hủy |
-| DOC-10 | In nhiều lần | Không tạo khoản phải thu hoặc giao dịch mới |
-| DOC-11 | Người dùng hủy hộp thoại in | Dữ liệu nghiệp vụ giữ nguyên |
-| DOC-12 | ID không tồn tại | Trả `404` phù hợp |
-| DOC-13 | Chưa đăng nhập hoặc thiếu quyền | Trả `401`/`403` theo cơ chế bảo mật |
-| DOC-14 | Tên dài, tiền lớn, tiếng Việt | Hiển thị và in không mất nội dung |
-| DOC-15 | Dữ liệu mẫu | Bản in có nhãn “BẢN MẪU” |
-| DOC-16 | Dữ liệu tiền bất thường | Không che thu vượt hoặc tự điền dữ liệu giả |
-| DOC-17 | Có thu/hủy trong lúc đọc chứng từ | Response nhất quán tại thời điểm đọc |
-| DOC-18 | Gọi GET nhiều lần | Không thay đổi số dư hoặc mã giao dịch |
+| DOC-01 | Thông báo chưa đóng | Đã thu 0, còn đúng phải thu |
+| DOC-02 | Thông báo đóng một phần | Các số khớp giao dịch hiệu lực |
+| DOC-03 | Đã đóng đủ | Còn 0, trạng thái PAID |
+| DOC-04 | Diện tích hiện tại thay đổi | Khoản cũ dùng snapshot |
+| DOC-05 | Quá hạn nhưng đã đóng đủ | Không báo còn nợ quá hạn |
+| DOC-06 | Biên nhận bắt buộc | Đúng giao dịch, tiền và người thu |
+| DOC-07 | Biên nhận tự nguyện | Không hiển thị công nợ |
+| DOC-08 | Có lần đóng tiếp theo | Tiền giao dịch cũ giữ nguyên; số dư hiện tại ghi rõ |
+| DOC-09 | Giao dịch đã hủy | Bản xem/in thể hiện đã hủy |
+| DOC-10 | Xem/in nhiều lần | Không tạo giao dịch mới |
+| DOC-11 | Hủy hộp thoại in | Dữ liệu giữ nguyên |
+| DOC-12 | ID không tồn tại | Trả 404 phù hợp |
+| DOC-13 | Thiếu quyền/phiên | Bị từ chối |
+| DOC-14 | Tiền bằng chữ | Khớp amount, đúng các trường hợp đọc tiền |
+| DOC-15 | Chủ hộ null | Hiển thị “—”, vẫn xem được |
+| DOC-16 | Người nộp chưa được lưu | Dòng ký để trống, không lấy nhầm tên chủ hộ |
+| DOC-17 | Người đang in khác người thu | Hiển thị đúng người thu gốc |
+| DOC-18 | Tên dài, tiền lớn | Bản in không cắt nội dung |
+| DOC-19 | Dữ liệu giả | Bản in có “BẢN MẪU” |
+| DOC-20 | Thu/hủy đồng thời khi đọc | Response nhất quán |
+| DOC-21 | Thu vượt do dữ liệu bất thường | Không ép số dư về 0 để che lỗi |
+| DOC-22 | Mở từ danh sách tài chính | Dùng đúng ID của khoản/giao dịch |
 
-## 11. Nội dung cần nhóm xác nhận
+## 13. Yêu cầu tích hợp tiếp theo
 
-1. Quyền xem và in từng loại chứng từ.
-2. Tên đơn vị và mẫu trình bày chính thức.
-3. Giữ số dư hiện tại trên biên nhận hay chỉ hiển thị thông tin giao dịch.
-4. Có cần lưu snapshot tên chủ hộ, khoản thu và người thu tại thời điểm phát hành hay không.
-5. Có cần bản phát hành bất biến hoặc số chứng từ riêng ngoài mã giao dịch hay không.
-6. Trường thông tin người trực tiếp nộp tiền nếu cần.
-7. Quy tắc tiền bằng chữ.
-8. Có cần in nhiều khoản hoặc in hàng loạt trong phạm vi hiện tại hay không.
-9. Cách hiển thị khi thiếu dữ liệu hồ sơ cũ.
+- Hoàn thiện hợp đồng danh sách trong `api-financial-queries.md`.
+- Đồng bộ trường người thu với API giao dịch và đóng góp.
+- Triển khai bộ chuyển đổi tiền bằng chữ dùng chung tại backend.
+- Kiểm tra null chủ hộ và dữ liệu cũ.
+- Kiểm tra mẫu A4 thực tế.
+- Thống nhất tên đơn vị và quy tắc hiển thị số.
+- Nếu phát sinh yêu cầu snapshot hoặc số chứng từ riêng, cập nhật thiết kế trước khi triển khai.
 
-Các nội dung chưa được duyệt không được tự coi là chức năng đã triển khai.
-
-## 12. Tổng hợp endpoint
+## 14. Tổng hợp endpoint
 
 | Phương thức | Endpoint | Chức năng |
 |---|---|---|
-| `GET` | `/api/receivables/{receivableId}/notice` | Dữ liệu thông báo thu tiền |
-| `GET` | `/api/transactions/{transactionId}/receipt` | Dữ liệu biên nhận của giao dịch |
+| `GET` | `/api/receivables/{receivableId}/notice` | JSON thông báo thu tiền |
+| `GET` | `/api/transactions/{transactionId}/receipt` | JSON biên nhận |
 
-Hai endpoint trả JSON để frontend dựng mẫu và in. Chưa thiết kế endpoint xuất PDF phía server hoặc gửi chứng từ qua email.
+Chưa thiết kế xuất PDF phía server, gửi email hoặc lưu phiên bản phát hành bất biến.
 
-Tài liệu ghi nhận hợp đồng API đề xuất, chưa xác nhận các endpoint đã được triển khai hoặc kiểm thử hoàn tất.
+Tài liệu mô tả hợp đồng API, không xác nhận chức năng hoặc dữ liệu đã được kiểm thử hoàn tất.
