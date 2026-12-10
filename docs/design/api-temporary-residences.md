@@ -4,105 +4,134 @@
 
 Tài liệu mô tả các API phục vụ **US-07 — Ghi nhận tạm trú và tạm vắng**:
 
-- Tạo đăng ký tạm trú hoặc tạm vắng.
+- Tạo đăng ký.
+- Tra cứu danh sách đăng ký.
 - Xem chi tiết đăng ký.
 - Cập nhật ngày kết thúc và thông tin bổ sung.
-- Cung cấp dữ liệu phục vụ tra cứu lịch sử thuộc US-15.
+- Cung cấp dữ liệu cho lịch sử biến động thuộc US-15.
 
-Đăng ký tạm trú hoặc tạm vắng không tự động tạo sự kiện chuyển đến/chuyển đi và không xóa lịch sử cư trú chính.
+Đăng ký tạm trú/tạm vắng không tự động tạo sự kiện chuyển đến/chuyển đi và không xóa lịch sử cư trú chính.
 
-**Trạng thái:** bản thiết kế đề xuất. Các quyết định tại mục 11 cần được nhóm xác nhận trước khi triển khai.
+**Trạng thái:** hợp đồng thiết kế phục vụ triển khai. Các yêu cầu thay đổi schema cần được tích hợp và kiểm thử trước khi xác nhận chức năng hoàn thành.
 
 ## 2. Căn cứ yêu cầu
 
 | Mã | Nội dung áp dụng |
 |---|---|
-| US-07 | Ghi nhận tạm trú/tạm vắng, ngày bắt đầu và ngày kết thúc nếu có |
-| US-15 | Tra cứu lịch sử theo cư dân và hộ gia đình |
-| NFR-002 | Xác thực và kiểm tra quyền tại backend |
-| NFR-005 | Ghi nhật ký các thao tác thay đổi dữ liệu |
-| NFR-007 | Thông báo tiếng Việt rõ nguyên nhân và cách xử lý |
+| US-07 | Ghi nhận tạm trú/tạm vắng và khoảng thời gian |
+| US-15 | Tra cứu lịch sử theo cư dân hoặc hộ |
+| NFR-002 | Xác thực và phân quyền tại backend |
+| NFR-005 | Ghi nhật ký thay đổi |
+| NFR-007 | Thông báo tiếng Việt rõ ràng |
 
 ## 3. Quy ước chung
 
-### 3.1. Định dạng dữ liệu
+### 3.1. Dữ liệu
 
-- Các endpoint bắt đầu bằng `/api`.
+- Đường dẫn bắt đầu bằng `/api`.
 - Request và response sử dụng JSON.
 - Tên trường sử dụng `camelCase`.
-- Ngày nghiệp vụ sử dụng định dạng `YYYY-MM-DD`.
 - ID là số nguyên lớn hơn `0`.
-- Trường văn bản được loại bỏ khoảng trắng đầu và cuối.
-- Trường tùy chọn để trống được chuẩn hóa thành `null`.
-- Backend trả DTO, không trả trực tiếp toàn bộ Entity.
+- Ngày nghiệp vụ sử dụng `YYYY-MM-DD`, lưu bằng kiểu ngày.
+- Không thay ngày nghiệp vụ bằng `NOW()` hoặc thời điểm tạo bản ghi.
+- Khi xác định ngày hiện tại, sử dụng múi giờ `Asia/Ho_Chi_Minh`.
+- Văn bản được trim đầu/cuối; trường tùy chọn rỗng được chuẩn hóa thành `null`.
 
-Ngày bắt đầu và ngày kết thúc là ngày nghiệp vụ do người dùng cung cấp. Thời điểm ghi nhận và người thao tác do backend xác định và lưu riêng.
+### 3.2. Xác thực và quyền
 
-### 3.2. Xác thực và phân quyền
+| Thao tác | Quyền |
+|---|---|
+| Xem danh sách, chi tiết | `HOUSEHOLD_READ` |
+| Tạo, cập nhật | `RESIDENT_CHANGE_WRITE` |
 
-Các API tạo và cập nhật yêu cầu:
+Các API yêu cầu phiên đăng nhập hợp lệ.
 
-- Phiên đăng nhập hợp lệ.
-- Quyền `RESIDENT_CHANGE_WRITE` theo ma trận quyền được nhóm duyệt.
-- CSRF token hợp lệ theo cơ chế bảo mật chung.
+Request thay đổi dữ liệu phải gửi CSRF token theo hợp đồng xác thực chung.
 
-API xem chi tiết yêu cầu quyền tra cứu hồ sơ cư trú; không bắt buộc có quyền sửa.
-
-Người thực hiện được lấy từ phiên đăng nhập. Frontend không gửi ID người ghi nhận để quyết định actor.
-
-Frontend gửi kèm cookie phiên bằng `credentials: 'include'`. Cách lấy và gửi CSRF token được quy định trong tài liệu xác thực chung.
+Người thao tác được lấy từ phiên đăng nhập. Không nhận ID người tạo hoặc người sửa do frontend tự quyết định.
 
 ### 3.3. Loại đăng ký
 
-| Giá trị API | Ý nghĩa | Giá trị DB hiện tại |
+| Giá trị API | Ý nghĩa | Giá trị DB |
 |---|---|---|
-| `TEMPORARY_RESIDENCE` | Tạm trú tại hộ được chọn | `TAM_TRU` |
-| `TEMPORARY_ABSENCE` | Tạm vắng khỏi hộ được chọn | `TAM_VANG` |
+| `TEMPORARY_RESIDENCE` | Tạm trú | `TAM_TRU` |
+| `TEMPORARY_ABSENCE` | Tạm vắng | `TAM_VANG` |
 
-Backend chịu trách nhiệm ánh xạ giữa enum API và enum trong database.
+Backend thực hiện ánh xạ enum giữa API và database.
 
 ### 3.4. Quy tắc ngày
 
-- `startDate` bắt buộc.
-- `endDate` có thể là `null` khi chưa xác định.
-- Nếu có ngày kết thúc, phải thỏa mãn `endDate >= startDate`.
-- Cho phép bắt đầu và kết thúc trong cùng ngày.
+- Ngày bắt đầu bắt buộc.
+- Ngày kết thúc có thể để trống.
+- Nếu có ngày kết thúc: `endDate >= startDate`.
+- Cho phép bắt đầu và kết thúc cùng ngày.
 - Khoảng đăng ký bao gồm cả ngày bắt đầu và ngày kết thúc.
-- Khi cần xác định “hôm nay”, sử dụng múi giờ `Asia/Ho_Chi_Minh`.
+- Hỗ trợ ghi nhận khoảng thời gian quá khứ hoặc tương lai nếu phù hợp các điều kiện nghiệp vụ.
 
-Ví dụ đăng ký từ ngày 10 đến ngày 15:
-
-| Ngày xem | Tình trạng theo thời gian |
-|---|---|
-| Trước ngày 10 | Chưa bắt đầu |
-| Ngày 10 đến hết ngày 15 | Đang trong thời gian đăng ký |
-| Sau ngày 15 | Đã kết thúc |
-
-Không xác định một đăng ký đang có hiệu lực chỉ dựa trên `endDate = null`; còn phải kiểm tra ngày bắt đầu.
-
-Quy tắc trên thuộc US-07, độc lập với quy tắc ngày chuyển đến/chuyển đi của US-06.
+Quy tắc này thuộc US-07, không thay thế quy tắc ngày chuyển đến/chuyển đi của US-06.
 
 ### 3.5. Hộ liên quan
 
-**Đề xuất:** `householdId` bắt buộc.
+`householdId` bắt buộc khi tạo:
 
 - Tạm trú: hộ tiếp nhận người tạm trú.
 - Tạm vắng: hộ mà cư dân tạm vắng khỏi đó.
-- Hộ được lưu cùng đăng ký để bảo toàn bối cảnh lịch sử.
-- Không tự đổi hộ của đăng ký cũ khi cư dân chuyển hộ sau này.
 
-Quyết định bắt buộc hộ cần được đối chiếu với database, vì cột `id_ho` hiện cho phép `NULL`.
+Hộ được lưu cùng đăng ký để giữ bối cảnh lịch sử. Không tự đổi hộ của đăng ký cũ khi cư dân chuyển hộ sau này.
 
-## 4. API tạo đăng ký
+Hộ liên quan của đăng ký tạm trú không đồng nghĩa hộ cư trú chính.
 
-### 4.1. Phương thức và đường dẫn
+## 4. Cấu trúc dữ liệu trả về
+
+POST, GET chi tiết và PUT sử dụng cùng cấu trúc:
+
+```json
+{
+  "id": 801,
+  "residentId": 501,
+  "residentCode": "CD-001",
+  "residentFullName": "Nguyễn Văn An",
+  "householdId": 101,
+  "householdCode": "HO-001",
+  "apartmentCode": "A1201",
+  "recordType": "TEMPORARY_ABSENCE",
+  "startDate": "2026-12-10",
+  "endDate": "2026-12-15",
+  "locationAddress": "Đà Nẵng",
+  "reason": "Đi công tác.",
+  "version": 0
+}
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `id` | ID đăng ký |
+| `residentId` | ID cư dân |
+| `residentCode` | Mã cư dân để hiển thị |
+| `residentFullName` | Họ tên cư dân để hiển thị |
+| `householdId` | ID hộ liên quan |
+| `householdCode` | Mã hộ để hiển thị |
+| `apartmentCode` | Mã căn hộ liên quan đến hộ |
+| `recordType` | Loại đăng ký |
+| `startDate`, `endDate` | Khoảng thời gian nghiệp vụ |
+| `locationAddress` | Địa chỉ bổ sung |
+| `reason` | Lý do |
+| `version` | Phiên bản bản ghi để kiểm soát cập nhật đồng thời |
+
+Các trường mã/tên do backend truy vấn, không nhận từ frontend khi tạo hoặc sửa.
+
+Thông tin mã/tên là dữ liệu hiển thị hiện có, chưa phải snapshot bất biến tại thời điểm đăng ký. Quan hệ hộ của đăng ký phải được giữ theo bản ghi đã lưu.
+
+## 5. API tạo đăng ký
+
+### 5.1. Endpoint
 
 ```http
 POST /api/temporary-residences
 Content-Type: application/json
 ```
 
-### 4.2. Request tạm vắng
+### 5.2. Request
 
 ```json
 {
@@ -116,187 +145,134 @@ Content-Type: application/json
 }
 ```
 
-### 4.3. Request tạm trú
+### 5.3. Kiểm tra đầu vào
 
-```json
-{
-  "residentId": 502,
-  "householdId": 101,
-  "recordType": "TEMPORARY_RESIDENCE",
-  "startDate": "2026-12-10",
-  "endDate": null,
-  "locationAddress": null,
-  "reason": "Tạm trú cùng người thân."
-}
-```
+| Trường | Bắt buộc | Quy tắc |
+|---|---|---|
+| `residentId` | Có | Cư dân tồn tại |
+| `householdId` | Có | Hộ liên quan tồn tại |
+| `recordType` | Có | Enum hợp lệ |
+| `startDate` | Có | Ngày hợp lệ |
+| `endDate` | Không | Không trước ngày bắt đầu |
+| `locationAddress` | Không | Tối đa 255 ký tự |
+| `reason` | Không | Tối đa 255 ký tự |
 
-Các ID trong ví dụ chỉ dùng minh họa, phải thay bằng dữ liệu thực tế khi kiểm thử.
+Không gửi `id`, `version`, người tạo, thời điểm tạo hoặc các trường mã/tên hiển thị trong request tạo.
 
-### 4.4. Dữ liệu đầu vào
+### 5.4. Kiểm tra nghiệp vụ
 
-| Trường | Kiểu | Bắt buộc | Quy tắc |
-|---|---|---|---|
-| `residentId` | Số nguyên | Có | Cư dân phải tồn tại |
-| `householdId` | Số nguyên | Có | Hộ liên quan phải tồn tại |
-| `recordType` | Chuỗi | Có | Một trong hai loại đăng ký hợp lệ |
-| `startDate` | Ngày | Có | Đúng định dạng `YYYY-MM-DD` |
-| `endDate` | Ngày hoặc `null` | Không | Không trước ngày bắt đầu |
-| `locationAddress` | Chuỗi hoặc `null` | Không | Tối đa 255 ký tự |
-| `reason` | Chuỗi hoặc `null` | Không | Tối đa 255 ký tự theo schema hiện tại |
+- Tạm vắng phải phù hợp giai đoạn cư trú của cư dân tại hộ đã chọn.
+- Nếu ngày kết thúc cư trú đã xác định, ngày cuối tạm vắng phải nằm trước ngày cư dân không còn thuộc hộ.
+- Không cho đăng ký tạm vắng không có ngày kết thúc khi giai đoạn cư trú liên quan đã có ngày kết thúc.
+- Tạm trú không yêu cầu người đó đã là thành viên cư trú chính của hộ tiếp nhận.
+- Không tạo hai đăng ký cùng cư dân, cùng hộ, cùng loại có khoảng thời gian chồng lấn.
 
-`locationAddress` là địa chỉ bổ sung, không thay thế `householdId`.
+Hai khoảng có chung ngày đầu/cuối được tính là giao nhau vì khoảng đăng ký bao gồm cả hai đầu mút.
 
-- Với tạm vắng: có thể ghi nơi đến.
-- Với tạm trú: có thể ghi địa chỉ cư trú trước đó nếu nhóm cần thu thập.
+Các xung đột giữa hai loại khác nhau hoặc giữa các hộ khác nhau cần được xác định trong quy tắc nghiệp vụ chung, không suy diễn rằng mọi trường hợp đều không hợp lệ.
 
-### 4.5. Quy tắc nghiệp vụ
+### 5.5. Luồng lưu
 
-Backend kiểm tra:
+1. Kiểm tra phiên, quyền và CSRF.
+2. Kiểm tra đầu vào và các đối tượng tham chiếu.
+3. Kiểm tra quan hệ cư trú, khoảng ngày và chồng lấn.
+4. Kiểm soát đồng thời đối với các đăng ký liên quan.
+5. Tạo đăng ký với phiên bản ban đầu `0`.
+6. Ghi nhật ký.
+7. Commit rồi trả kết quả.
 
-1. Xác thực, quyền và CSRF.
-2. Trường bắt buộc, kiểu dữ liệu, độ dài và khoảng ngày.
-3. Cư dân và hộ được chọn tồn tại.
-4. Hộ liên quan phù hợp với loại đăng ký.
-5. Đăng ký không vi phạm quy tắc trùng hoặc chồng lấn đã được nhóm duyệt.
+Lưu đăng ký và nhật ký trong cùng transaction. Lỗi thì rollback toàn bộ.
 
-**Đề xuất kiểm tra:**
+`version` trên từng bản ghi không tự ngăn hai request tạo mới chồng lấn. Backend cần cơ chế khóa hoặc kiểm soát tương ứng cho bước kiểm tra này.
 
-- Tạm vắng phải phù hợp với giai đoạn cư trú của cư dân tại hộ được chọn.
-- Tạm trú phải xác định được hộ tiếp nhận hợp lệ; không yêu cầu người tạm trú đã là thành viên cư trú chính của hộ.
-- Không cho hai đăng ký cùng cư dân, cùng hộ, cùng loại có khoảng thời gian chồng lấn.
-- Nếu đã có đăng ký phù hợp, hướng dẫn người dùng kiểm tra hoặc cập nhật bản ghi hiện có.
+### 5.6. Response
 
-Quy tắc xung đột giữa các loại khác nhau hoặc giữa các hộ khác nhau cần được nhóm xác định riêng.
+Trả `201 Created` với cấu trúc tại mục 4.
 
-API không tự tạo hồ sơ cư dân. Luồng tạo hồ sơ cho người tạm trú chưa có trong hệ thống phải được thống nhất với US-05, tránh tạo trùng người hoặc gán sai hộ cư trú chính.
+## 6. API xem chi tiết
 
-### 4.6. Transaction
-
-Trong cùng transaction:
-
-1. Kiểm tra và kiểm soát đồng thời đối với dữ liệu liên quan.
-2. Tạo đăng ký.
-3. Ghi nhật ký thao tác.
-4. Commit.
-
-Nếu lưu đăng ký hoặc nhật ký thất bại, rollback toàn bộ.
-
-Kiểm tra chồng lấn phải được bảo vệ trước các request đồng thời; không chỉ kiểm tra trên frontend.
-
-### 4.7. Phản hồi thành công
-
-```http
-201 Created
-```
-
-```json
-{
-  "id": 801,
-  "residentId": 501,
-  "householdId": 101,
-  "recordType": "TEMPORARY_ABSENCE",
-  "startDate": "2026-12-10",
-  "endDate": "2026-12-15",
-  "locationAddress": "Đà Nẵng",
-  "reason": "Đi công tác."
-}
-```
-
-## 5. API xem chi tiết đăng ký
-
-### 5.1. Phương thức và đường dẫn
+### 6.1. Endpoint
 
 ```http
 GET /api/temporary-residences/{registrationId}
 ```
 
-### 5.2. Quy tắc
+### 6.2. Quy tắc
 
-- `registrationId` là ID đăng ký, lớn hơn `0`.
-- Yêu cầu phiên hợp lệ và quyền tra cứu.
-- Không làm thay đổi dữ liệu.
-- Trả `404` nếu đăng ký không tồn tại.
+- ID phải lớn hơn `0`.
+- Yêu cầu quyền đọc.
+- Trả `200` với cấu trúc tại mục 4.
+- Không tồn tại trả `404 TEMPORARY_REGISTRATION_NOT_FOUND`.
+- Không thay đổi dữ liệu.
 
-### 5.3. Phản hồi thành công
+Frontend sử dụng response này để mở form cập nhật; không cần gọi thêm API hộ và cư dân chỉ để lấy nhãn chỉ đọc.
 
-```http
-200 OK
-```
+## 7. API cập nhật đăng ký
 
-```json
-{
-  "id": 801,
-  "residentId": 501,
-  "householdId": 101,
-  "recordType": "TEMPORARY_ABSENCE",
-  "startDate": "2026-12-10",
-  "endDate": "2026-12-15",
-  "locationAddress": "Đà Nẵng",
-  "reason": "Đi công tác."
-}
-```
-
-Frontend dùng endpoint này để lấy đủ dữ liệu trước khi mở form cập nhật.
-
-## 6. API cập nhật đăng ký
-
-### 6.1. Phương thức và đường dẫn
+### 7.1. Endpoint
 
 ```http
 PUT /api/temporary-residences/{registrationId}
 Content-Type: application/json
 ```
 
-### 6.2. Phạm vi cập nhật
-
-Cho phép sửa:
-
-- Ngày kết thúc.
-- Địa chỉ liên quan.
-- Lý do.
-
-Không cho sửa qua endpoint này:
-
-- Cư dân.
-- Hộ liên quan.
-- Loại đăng ký.
-- Ngày bắt đầu.
-- Người và thời điểm tạo.
-
-Sửa sai các thông tin không được phép cập nhật cần quy trình điều chỉnh riêng do nhóm thống nhất.
-
-### 6.3. Request
+### 7.2. Request
 
 ```json
 {
   "endDate": "2026-12-14",
   "locationAddress": "Đà Nẵng",
-  "reason": "Đi công tác, kết thúc sớm hơn dự kiến."
+  "reason": "Đi công tác, kết thúc sớm hơn dự kiến.",
+  "version": 0
 }
 ```
 
-Đây là cập nhật đầy đủ các trường được phép sửa:
+### 7.3. Trường được sửa
 
-- Request phải chứa cả ba trường.
-- Trường tùy chọn không có giá trị sử dụng `null`.
-- `endDate` không được trước `startDate` đã lưu.
-- Địa chỉ và lý do không vượt giới hạn tại mục 4.4.
+- `endDate`.
+- `locationAddress`.
+- `reason`.
 
-### 6.4. Luồng xử lý
+Request phải chứa đủ ba trường trên; trường tùy chọn không có giá trị dùng `null`.
 
-1. Kiểm tra xác thực, quyền và CSRF.
-2. Kiểm tra ID và đăng ký tồn tại.
-3. Kiểm tra các trường được phép sửa.
-4. Kiểm tra lại khoảng ngày và các xung đột nghiệp vụ.
-5. Cập nhật dữ liệu.
+`version` bắt buộc, là số nguyên không âm lấy từ lần đọc bản ghi.
+
+Không sửa qua endpoint này:
+
+- Cư dân.
+- Hộ liên quan.
+- Loại đăng ký.
+- Ngày bắt đầu.
+- Người hoặc thời điểm tạo.
+
+Nếu cần sửa sai các thông tin không được phép cập nhật, sử dụng quy trình điều chỉnh được nhóm thống nhất riêng.
+
+### 7.4. Kiểm soát cập nhật đồng thời
+
+Ví dụ:
+
+1. Người A và B cùng đọc `version = 0`.
+2. A cập nhật thành công, bản ghi chuyển thành `version = 1`.
+3. B gửi cập nhật với `version = 0`.
+4. Backend trả `409 CONCURRENT_MODIFICATION`, không ghi đè thay đổi của A.
+
+Việc kiểm tra và cập nhật phiên bản phải thực hiện nguyên tử, chẳng hạn bằng cơ chế optimistic locking.
+
+Không chỉ đọc phiên bản, so sánh trong Java rồi cập nhật mà thiếu điều kiện bảo vệ ở lúc ghi.
+
+### 7.5. Luồng xử lý
+
+1. Kiểm tra phiên, quyền và CSRF.
+2. Tìm đăng ký.
+3. Kiểm tra trường được sửa và phiên bản.
+4. Kiểm tra lại khoảng ngày và các xung đột.
+5. Cập nhật dữ liệu, tăng phiên bản.
 6. Ghi nhật ký giá trị trước và sau.
-7. Commit và trả dữ liệu sau cập nhật.
+7. Commit và trả bản ghi mới.
 
-Nếu cập nhật thất bại, giữ nguyên dữ liệu cũ.
+Nếu lỗi, dữ liệu cũ và phiên bản được giữ nguyên.
 
-Backend cần có cơ chế xử lý hai người cùng sửa một bản ghi. Nếu sử dụng trường phiên bản, hợp đồng request/response phải được bổ sung trước khi tích hợp.
-
-### 6.5. Phản hồi thành công
+### 7.6. Response
 
 ```http
 200 OK
@@ -306,47 +282,47 @@ Backend cần có cơ chế xử lý hai người cùng sửa một bản ghi. N
 {
   "id": 801,
   "residentId": 501,
+  "residentCode": "CD-001",
+  "residentFullName": "Nguyễn Văn An",
   "householdId": 101,
+  "householdCode": "HO-001",
+  "apartmentCode": "A1201",
   "recordType": "TEMPORARY_ABSENCE",
   "startDate": "2026-12-10",
   "endDate": "2026-12-14",
   "locationAddress": "Đà Nẵng",
-  "reason": "Đi công tác, kết thúc sớm hơn dự kiến."
+  "reason": "Đi công tác, kết thúc sớm hơn dự kiến.",
+  "version": 1
 }
 ```
 
-## 7. Tra cứu lịch sử
+## 8. API danh sách đăng ký
 
-Sử dụng các endpoint thuộc US-15 đã mô tả trong `api-search.md`:
+### 8.1. Endpoint
 
 ```http
-GET /api/residents/{residentId}/residence-history
-GET /api/households/{householdId}/residence-history
+GET /api/temporary-residences
 ```
 
-Lọc theo loại:
+### 8.2. Tham số
 
-```text
-eventType=TEMPORARY_RESIDENCE
-eventType=TEMPORARY_ABSENCE
-```
+| Tham số | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `residentId` | Không | Lọc theo cư dân |
+| `householdId` | Không | Lọc theo hộ của đăng ký |
+| `recordType` | Không | Tạm trú hoặc tạm vắng |
+| `fromDate` | Không | Ngày đầu khoảng tra cứu |
+| `toDate` | Không | Ngày cuối khoảng tra cứu |
+| `page` | Không | Mặc định 0, không âm |
+| `size` | Không | Mặc định 20, từ 1 đến 100 |
 
-### 7.1. Ánh xạ dữ liệu
+Các bộ lọc khác nhau kết hợp bằng AND.
 
-| Đăng ký | DTO lịch sử |
-|---|---|
-| `id` | `eventId` |
-| `recordType` | `eventType` |
-| `residentId` | `residentId` |
-| `householdId` | `householdId` |
-| `startDate` | `effectiveDate` |
-| `endDate` | `endDate` |
+Nếu có đủ hai ngày, phải thỏa mãn `fromDate <= toDate`.
 
-### 7.2. Lọc theo thời gian
+### 8.3. Lọc khoảng thời gian
 
-Đăng ký được đưa vào kết quả nếu khoảng đăng ký giao với khoảng tra cứu.
-
-Khi có đủ `fromDate` và `toDate`:
+Khi có cả hai ngày:
 
 ```text
 startDate <= toDate
@@ -354,24 +330,106 @@ AND
 (endDate IS NULL OR endDate >= fromDate)
 ```
 
-Hộ trong kết quả phải là hộ gắn với đăng ký đã lưu, không lấy hộ hiện tại của cư dân để thay thế.
+Nếu chỉ có `fromDate`:
 
-## 8. Mã lỗi
+```text
+endDate IS NULL OR endDate >= fromDate
+```
+
+Nếu chỉ có `toDate`:
+
+```text
+startDate <= toDate
+```
+
+Không truyền ngày thì không lọc thời gian.
+
+### 8.4. Ví dụ
+
+```http
+GET /api/temporary-residences?recordType=TEMPORARY_ABSENCE&fromDate=2026-12-01&toDate=2026-12-31&page=0&size=20
+```
+
+### 8.5. Response
+
+```json
+{
+  "items": [
+    {
+      "id": 801,
+      "residentId": 501,
+      "residentCode": "CD-001",
+      "residentFullName": "Nguyễn Văn An",
+      "householdId": 101,
+      "householdCode": "HO-001",
+      "apartmentCode": "A1201",
+      "recordType": "TEMPORARY_ABSENCE",
+      "startDate": "2026-12-10",
+      "endDate": "2026-12-15",
+      "locationAddress": "Đà Nẵng",
+      "reason": "Đi công tác.",
+      "version": 0
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+Sắp xếp theo `startDate` giảm dần, sau đó `id` giảm dần.
+
+Không có kết quả hoặc trang vượt quá dữ liệu trả `200` và `items: []`. Các trường tổng số phản ánh đúng bộ lọc.
+
+Định dạng bộ lọc không hợp lệ trả `400`. Bộ lọc đúng định dạng nhưng không khớp dữ liệu trả danh sách rỗng.
+
+## 9. Mở form sửa từ lịch sử US-15
+
+Các endpoint lịch sử đã thiết kế:
+
+```http
+GET /api/residents/{residentId}/residence-history
+GET /api/households/{householdId}/residence-history
+```
+
+Khi dòng lịch sử có:
+
+```text
+eventType = TEMPORARY_RESIDENCE
+hoặc
+eventType = TEMPORARY_ABSENCE
+```
+
+frontend lấy `eventId` làm `registrationId`:
+
+```http
+GET /api/temporary-residences/{eventId}
+```
+
+Sau đó dùng response chi tiết để dựng form và lấy `version` mới nhất.
+
+Không dùng quy tắc này cho `MOVE_IN` hoặc `MOVE_OUT`.
+
+Khóa nhận diện dòng lịch sử sử dụng cặp `eventType + eventId`, vì ID giữa các nguồn dữ liệu có thể trùng nhau.
+
+## 10. Mã lỗi
 
 | HTTP | Mã lỗi | Tình huống |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | Thiếu trường, sai kiểu, sai ngày, vượt độ dài hoặc gửi trường không được sửa |
-| `400` | `INVALID_RESIDENT_REFERENCE` | Cư dân được chọn không tồn tại |
-| `400` | `INVALID_HOUSEHOLD_REFERENCE` | Hộ được chọn không tồn tại |
-| `401` | `UNAUTHENTICATED` | Phiên đăng nhập không hợp lệ |
+| `400` | `VALIDATION_ERROR` | Thiếu trường, sai kiểu, ngày hoặc độ dài |
+| `400` | `INVALID_RESIDENT_REFERENCE` | Cư dân không tồn tại khi tạo |
+| `400` | `INVALID_HOUSEHOLD_REFERENCE` | Hộ không tồn tại khi tạo |
+| `401` | `UNAUTHENTICATED` | Phiên không hợp lệ |
 | `403` | `FORBIDDEN` | Thiếu quyền |
-| `403` | `CSRF_INVALID` | CSRF token thiếu hoặc sai theo cấu hình bảo mật |
-| `404` | `TEMPORARY_REGISTRATION_NOT_FOUND` | Không tìm thấy đăng ký theo ID |
-| `409` | `TEMPORARY_REGISTRATION_OVERLAP` | Chồng lấn theo quy tắc đã được duyệt |
-| `409` | `RESIDENCE_CONTEXT_CONFLICT` | Không phù hợp với hộ hoặc lịch sử cư trú |
+| `403` | `CSRF_INVALID` | CSRF không hợp lệ |
+| `404` | `TEMPORARY_REGISTRATION_NOT_FOUND` | Không tìm thấy đăng ký |
+| `409` | `TEMPORARY_REGISTRATION_OVERLAP` | Đăng ký chồng lấn |
+| `409` | `RESIDENCE_CONTEXT_CONFLICT` | Không phù hợp lịch sử cư trú |
+| `409` | `CONCURRENT_MODIFICATION` | Phiên bản cập nhật đã cũ |
 | `500` | `INTERNAL_ERROR` | Lỗi ngoài dự kiến |
 
-### 8.1. Ví dụ lỗi dữ liệu
+### Ví dụ lỗi ngày
 
 ```json
 {
@@ -383,56 +441,54 @@ Hộ trong kết quả phải là hộ gắn với đăng ký đã lưu, không 
 }
 ```
 
-### 8.2. Ví dụ lỗi chồng lấn
+### Ví dụ sửa đè
 
 ```json
 {
-  "code": "TEMPORARY_REGISTRATION_OVERLAP",
-  "message": "Cư dân đã có đăng ký cùng loại tại hộ này trong khoảng thời gian được chọn. Vui lòng kiểm tra đăng ký hiện có.",
+  "code": "CONCURRENT_MODIFICATION",
+  "message": "Đăng ký đã được người khác cập nhật. Vui lòng tải lại dữ liệu trước khi tiếp tục.",
   "fieldErrors": {}
 }
 ```
 
-Với lỗi không gắn với trường cụ thể, `fieldErrors` là đối tượng rỗng.
+Không trả SQL, stack trace hoặc thông tin cấu hình nội bộ.
 
-Không trả câu lệnh SQL, stack trace hoặc thông tin cấu hình nội bộ.
+## 11. Hướng dẫn giao diện
 
-## 9. Hướng dẫn giao diện
+### 11.1. Form tạo
 
-### 9.1. Form tạo
+- Chọn cư dân tồn tại.
+- Bắt buộc chọn hộ liên quan.
+- Chọn loại đăng ký.
+- Nhập ngày bắt đầu.
+- Ngày kết thúc, địa chỉ và lý do là tùy chọn.
+- Lý do tối đa 255 ký tự.
 
-| Thành phần | Hành vi |
-|---|---|
-| Cư dân | Chọn hồ sơ tồn tại |
-| Hộ liên quan | Bắt buộc chọn theo đề xuất thiết kế |
-| Loại đăng ký | Chọn tạm trú hoặc tạm vắng |
-| Ngày bắt đầu | Bắt buộc |
-| Ngày kết thúc | Cho phép để trống |
-| Địa chỉ liên quan | Tùy chọn |
-| Lý do | Tùy chọn |
+Với người tạm trú chưa có hồ sơ, chuyển sang luồng tạo hồ sơ cư dân rồi quay lại chọn.
 
-Với tạm vắng, có thể gợi ý hộ theo dữ liệu cư trú. Backend vẫn kiểm tra lại theo ngày đăng ký.
+Luồng tạo hồ sơ chưa có hộ cư trú chính phải được đồng bộ trong `api-residents.md` và AC liên quan trước khi sử dụng; không tự gán hộ chính chỉ để vượt validation.
 
-### 9.2. Form cập nhật
+### 11.2. Form cập nhật
 
-- Lấy dữ liệu bằng API chi tiết.
-- Cư dân, hộ, loại và ngày bắt đầu hiển thị chỉ đọc.
-- Cho phép sửa ngày kết thúc, địa chỉ và lý do.
-- Giữ dữ liệu đã nhập khi có lỗi để người dùng điều chỉnh.
+- Gọi GET chi tiết trước khi mở form.
+- Hiển thị mã/tên cư dân, mã hộ, căn hộ, loại và ngày bắt đầu ở chế độ chỉ đọc.
+- Cho sửa ngày kết thúc, địa chỉ và lý do.
+- Gửi kèm `version`.
+- Lỗi dữ liệu: giữ nội dung nhập để chỉnh.
+- Lỗi phiên bản: báo có thay đổi mới và cho tải lại; không tự gửi lại bằng phiên bản mới để ghi đè.
 
-### 9.3. Trạng thái tương tác
+### 11.3. Trạng thái xử lý
 
-- Có trạng thái đang tải và đang lưu.
-- Vô hiệu hóa nút lưu trong lúc gửi request.
-- Chỉ báo thành công sau phản hồi thành công từ backend.
-- Tải lại dữ liệu sau khi lưu.
-- Hiển thị `fieldErrors` tại trường tương ứng.
-- Phân biệt lỗi dữ liệu, thiếu quyền và mất kết nối.
-- Nếu đang dùng mock, ghi rõ dữ liệu giả lập.
+- Có loading, saving, lỗi và thử lại.
+- Vô hiệu hóa nút lưu khi đang gửi.
+- Chỉ báo thành công sau phản hồi backend.
+- Sau lưu, cập nhật form/bảng bằng dữ liệu backend trả về hoặc tải lại.
+- Tách quyền xem khỏi quyền sửa.
+- Giao diện mock phải ghi rõ chưa lưu dữ liệu thật.
 
-## 10. Đối chiếu database
+## 12. Yêu cầu tích hợp database
 
-| Trường API | Cột trong schema hiện tại |
+| API | Database hiện tại |
 |---|---|
 | `id` | `id_dang_ky` |
 | `residentId` | `id_cu_dan` |
@@ -442,61 +498,66 @@ Với tạm vắng, có thể gợi ý hộ theo dữ liệu cư trú. Backend v
 | `endDate` | `ngay_ket_thuc` |
 | `locationAddress` | `dia_chi_lien_quan` |
 | `reason` | `ly_do` |
-| Người tạo lấy từ session | `nguoi_ghi_nhan_id` và nhật ký chung |
+| `version` | Cột phiên bản cần bổ sung |
+| Người thao tác | Tài khoản trong session và nhật ký chung |
 
-Các yêu cầu tích hợp:
+Cần thực hiện:
 
-- Thống nhất việc bắt buộc `id_ho` theo hợp đồng API.
-- Bảo đảm FK đến cư dân, hộ và tài khoản.
-- Lưu được người và thời điểm cập nhật qua nhật ký.
-- Dùng một mô hình dữ liệu chung, không duy trì hai bộ bảng độc lập cho cùng nghiệp vụ.
-- Backend ánh xạ enum và tên trường giữa API với DB.
+- Bảo đảm đăng ký tạo mới qua API có hộ liên quan.
+- Nếu đổi `id_ho` thành NOT NULL, xử lý dữ liệu cũ đang NULL trước khi áp dụng.
+- Bổ sung cột phiên bản số nguyên không âm, khởi tạo dữ liệu cũ hợp lệ.
+- Cấu hình backend kiểm soát phiên bản nguyên tử.
+- Có FK phù hợp và nhật ký tạo/sửa.
+- Thống nhất một mô hình dữ liệu giữa Hưng và Kiệt.
+- Không tạo hai bộ bảng độc lập cho cùng nghiệp vụ.
 
-## 11. Các quyết định cần nhóm xác nhận
-
-1. Bắt buộc hộ liên quan cho mọi đăng ký qua API này.
-2. Cho phép nhập đăng ký quá khứ và tương lai, với hiệu lực được xác định theo ngày.
-3. Không cho đăng ký cùng cư dân, cùng hộ, cùng loại có khoảng chồng lấn.
-4. Cách tạo hồ sơ người tạm trú chưa có trong hệ thống.
-5. Xử lý đăng ký tạm vắng chưa kết thúc khi cư dân chuyển đi.
-6. Quy trình sửa sai cư dân, hộ, loại hoặc ngày bắt đầu.
-7. Cách điều chỉnh đăng ký đã kết thúc và kiểm soát cập nhật đồng thời.
-
-Tài liệu chưa thiết kế chức năng hủy đăng ký. Không tự bổ sung trạng thái `CANCELLED` vào hợp đồng API khi quy trình này chưa được thống nhất.
-
-## 12. Tình huống kiểm thử
+## 13. Tình huống kiểm thử
 
 | Mã | Tình huống | Kết quả mong đợi |
 |---|---|---|
-| TEMP-01 | Tạo tạm trú hợp lệ | Trả `201`, lưu đúng hộ tiếp nhận |
-| TEMP-02 | Tạo tạm vắng hợp lệ | Trả `201`, gắn đúng hộ liên quan |
-| TEMP-03 | Không có ngày kết thúc | Chấp nhận nếu các điều kiện khác hợp lệ |
+| TEMP-01 | Tạo tạm trú hợp lệ | Trả `201`, đủ ID và nhãn hiển thị |
+| TEMP-02 | Tạo tạm vắng hợp lệ | Gắn đúng hộ và giai đoạn liên quan |
+| TEMP-03 | Không có ngày kết thúc | Chấp nhận nếu nghiệp vụ hợp lệ |
 | TEMP-04 | Bắt đầu và kết thúc cùng ngày | Chấp nhận |
-| TEMP-05 | Ngày kết thúc trước ngày bắt đầu | Trả `400`, không lưu |
-| TEMP-06 | Thiếu trường bắt buộc | Trả `400`, chỉ rõ trường |
-| TEMP-07 | Cư dân hoặc hộ không tồn tại | Từ chối, không tạo bản ghi |
-| TEMP-08 | Tạm vắng không phù hợp lịch sử cư trú | Trả `409` |
-| TEMP-09 | Đăng ký chồng lấn theo quy tắc được duyệt | Trả `409` |
-| TEMP-10 | Cập nhật ngày kết thúc hợp lệ | Trả `200`, lưu đúng dữ liệu |
-| TEMP-11 | Cập nhật tạo ra chồng lấn | Trả `409`, giữ dữ liệu cũ |
-| TEMP-12 | Sửa trường không được phép | Trả `400` |
-| TEMP-13 | Xem hoặc sửa ID không tồn tại | Trả `404` |
-| TEMP-14 | Chưa đăng nhập hoặc thiếu quyền | Bị từ chối theo cơ chế bảo mật |
-| TEMP-15 | CSRF không hợp lệ khi tạo/sửa | Bị từ chối |
-| TEMP-16 | Lỗi ghi nhật ký trong transaction | Rollback |
-| TEMP-17 | Hai request tạo chồng lấn đồng thời | Không lưu cả hai bản ghi vi phạm |
-| TEMP-18 | Cư dân chuyển hộ sau đăng ký | Đăng ký cũ vẫn giữ hộ liên quan ban đầu |
-| TEMP-19 | Lọc đúng ngày đầu hoặc ngày cuối | Kết quả bao gồm hai đầu mút |
-| TEMP-20 | Có quyền đọc nhưng không có quyền sửa | Được xem, không được cập nhật |
+| TEMP-05 | Kết thúc trước bắt đầu | Trả `400` |
+| TEMP-06 | Thiếu hộ hoặc cư dân | Trả `400` |
+| TEMP-07 | Đối tượng tham chiếu không tồn tại | Từ chối, không tạo bản ghi |
+| TEMP-08 | Lý do vượt 255 ký tự | Trả `400` |
+| TEMP-09 | Tạm vắng không phù hợp cư trú | Trả `409` |
+| TEMP-10 | Đăng ký cùng người, hộ, loại chồng lấn | Trả `409` |
+| TEMP-11 | GET chi tiết | Đủ mã/tên và `version` để mở form |
+| TEMP-12 | PUT đúng phiên bản | Lưu và trả phiên bản mới |
+| TEMP-13 | PUT thiếu phiên bản | Trả `400` |
+| TEMP-14 | Hai người sửa cùng phiên bản | Một người lưu; người còn lại nhận `409` |
+| TEMP-15 | Sửa trường không được phép | Trả `400` |
+| TEMP-16 | Xem/sửa ID không tồn tại | Trả `404` |
+| TEMP-17 | Có quyền đọc, không có quyền sửa | Xem được, sửa bị từ chối |
+| TEMP-18 | CSRF không hợp lệ | Tạo/sửa bị từ chối |
+| TEMP-19 | Lỗi ghi nhật ký | Rollback cả dữ liệu và phiên bản |
+| TEMP-20 | Hai request tạo chồng lấn đồng thời | Không lưu cả hai bản ghi vi phạm |
+| TEMP-21 | Lọc theo khoảng ngày | Trả các khoảng giao nhau |
+| TEMP-22 | Danh sách rỗng | Trả `200`, `items: []` |
+| TEMP-23 | Mở sửa từ lịch sử tạm trú/vắng | `eventId` dùng đúng làm ID đăng ký |
+| TEMP-24 | Cư dân đổi hộ sau đăng ký | Đăng ký cũ giữ hộ liên quan đã lưu |
 
-## 13. Tổng hợp endpoint
+## 14. Phần chưa thiết kế trong tài liệu
+
+- Hủy đăng ký.
+- Đổi cư dân, hộ, loại hoặc ngày bắt đầu của bản ghi đã lưu.
+- Quy trình điều chỉnh sai sót đặc biệt.
+- Quy tắc xung đột đầy đủ giữa các hộ hoặc loại đăng ký khác nhau.
+
+Nghiệp vụ chuyển đi phải phối hợp xử lý đăng ký tạm vắng đang tồn tại. Không được làm lịch sử mâu thuẫn một cách âm thầm; nhóm cần quy định việc kết thúc, điều chỉnh hoặc từ chối thao tác trong thiết kế liên quan.
+
+## 15. Tổng hợp endpoint
 
 | Phương thức | Endpoint | Chức năng |
 |---|---|---|
 | `POST` | `/api/temporary-residences` | Tạo đăng ký |
+| `GET` | `/api/temporary-residences` | Tra cứu danh sách toàn hệ thống theo quyền |
 | `GET` | `/api/temporary-residences/{registrationId}` | Xem chi tiết |
 | `PUT` | `/api/temporary-residences/{registrationId}` | Cập nhật thông tin được phép sửa |
-| `GET` | `/api/residents/{residentId}/residence-history` | Lịch sử theo cư dân, thuộc US-15 |
-| `GET` | `/api/households/{householdId}/residence-history` | Lịch sử theo hộ, thuộc US-15 |
 
-Tài liệu ghi nhận thiết kế API đề xuất, chưa xác nhận các endpoint đã được triển khai hoặc kiểm thử hoàn tất.
+Các endpoint lịch sử thuộc `api-search.md` tiếp tục được sử dụng để tra cứu theo hộ và cư dân.
+
+Tài liệu mô tả hợp đồng API, không xác nhận endpoint hoặc thay đổi schema đã được triển khai và kiểm thử hoàn tất.
