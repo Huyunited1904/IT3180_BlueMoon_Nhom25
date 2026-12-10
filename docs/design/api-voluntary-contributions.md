@@ -4,30 +4,28 @@
 
 Tài liệu mô tả API phục vụ **US-11 — Ghi nhận đóng góp tự nguyện**:
 
-- Ghi nhận số tiền thực tế một hộ đóng góp cho một đợt vận động.
-- Xem chi tiết và tra cứu các lần đóng góp.
-- Chống tạo giao dịch trùng khi gửi lại cùng một yêu cầu.
+- Ghi nhận số tiền thực tế của một lần đóng góp.
+- Tra cứu danh sách và xem chi tiết giao dịch.
+- Chống ghi nhận trùng khi gửi lại cùng yêu cầu.
 - Cung cấp dữ liệu cho biên nhận và thống kê.
 
 Đóng góp tự nguyện không tạo khoản phải thu và không phát sinh công nợ cho hộ không tham gia.
 
-**Trạng thái:** bản thiết kế đề xuất, cần đối chiếu schema và ma trận quyền trước khi triển khai.
+**Trạng thái:** hợp đồng thiết kế phục vụ triển khai. Backend, frontend và database cần được cập nhật, kiểm thử theo cùng hợp đồng trước khi xác nhận chức năng hoàn thành.
 
 ## 2. Căn cứ yêu cầu
 
 | Mã | Nội dung áp dụng |
 |---|---|
-| US-08 | Cung cấp khoản thu tự nguyện và kỳ/đợt vận động |
-| US-11 | Ghi nhận số tiền đóng góp thực tế |
-| US-13 | In và in lại biên nhận từ giao dịch đã lưu |
-| US-14 | Hủy giao dịch ghi nhận sai, giữ lịch sử |
+| US-08 | Khoản thu tự nguyện và kỳ/đợt vận động |
+| US-11 | Ghi nhận tiền đóng góp thực tế |
+| US-13 | Biên nhận của giao dịch đã lưu |
+| US-14 | Hủy giao dịch sai và giữ lịch sử |
 | US-16 | Thống kê đóng góp tự nguyện riêng |
-| NFR-002 | Kiểm tra xác thực và quyền tại backend |
-| NFR-005 | Ghi nhật ký người thực hiện và thao tác |
-| NFR-006 | Ghi nhận hoặc hủy giao dịch trong transaction |
+| NFR-002 | Xác thực và phân quyền |
+| NFR-005 | Nhật ký thao tác |
+| NFR-006 | Tính nguyên tử khi ghi nhận và hủy |
 | NFR-007 | Thông báo tiếng Việt rõ ràng |
-
-Chống ghi nhận trùng bằng khóa request là cơ chế triển khai hỗ trợ tính đúng đắn của giao dịch.
 
 ## 3. Quy tắc nghiệp vụ
 
@@ -37,28 +35,34 @@ Chống ghi nhận trùng bằng khóa request là cơ chế triển khai hỗ t
 |---|---|---|
 | Khoản phải thu của hộ | Có | Không |
 | Số tiền cần đóng | Theo nghĩa vụ đã lập | Theo số tiền thực đóng |
-| Đóng nhiều lần | Được theo số còn thiếu | Được; mỗi lần là giao dịch riêng |
+| Đóng nhiều lần | Được trong giới hạn còn thiếu | Được, mỗi lần là giao dịch riêng |
 | Giới hạn theo số còn thiếu | Có | Không áp dụng |
 | Hộ không tham gia | Có thể còn nghĩa vụ | Không phát sinh nợ |
-| Thống kê | Phải thu, đã thu, còn thiếu | Tổng đóng góp thực tế |
+| Thống kê | Phải thu, đã thu, còn thiếu | Tổng tiền đóng góp hợp lệ |
 
-Không sử dụng số tiền mục tiêu vận động làm công nợ của từng hộ.
+Không biến mục tiêu vận động hoặc mức đóng góp gợi ý thành công nợ của từng hộ.
 
-### 3.2. Điều kiện ghi nhận
+### 3.2. Điều kiện tạo giao dịch mới
 
-- Hộ gia đình tồn tại.
-- Khoản thu được chọn có loại `TU_NGUYEN`.
-- Kỳ/đợt được chọn thuộc đúng khoản thu.
-- Kỳ/đợt ở trạng thái được phép nhận đóng góp.
-- Số tiền lớn hơn `0`.
-- Người thao tác có quyền ghi nhận thu tiền.
+- Hộ tồn tại và đang hoạt động.
+- Khoản thu tồn tại, đang hoạt động và thuộc loại tự nguyện.
+- Kỳ/đợt thuộc đúng khoản thu.
+- Kỳ/đợt có trạng thái `OPEN`.
+- Số tiền là số nguyên đồng VND, lớn hơn `0`.
+- Người thực hiện có quyền ghi nhận thu tiền.
 - Request có khóa chống gửi trùng hợp lệ.
 
-**Đề xuất:** chỉ ghi nhận khi khoản thu đang hoạt động và kỳ/đợt có trạng thái `DANG_THU`. Quy tắc tiếp nhận tiền sau khi đợt đã kết thúc phải được nhóm chốt riêng.
+Backend phải kiểm tra lại các điều kiện khi lưu, kể cả khi frontend đã lọc dropdown.
 
-### 3.3. Nhiều lần đóng góp
+### 3.3. Dữ liệu lịch sử
 
-Một hộ có thể đóng góp nhiều lần trong cùng một đợt.
+Hộ, khoản thu hoặc đợt ngừng hoạt động không làm mất các giao dịch đã ghi nhận.
+
+Người có quyền vẫn được tra cứu lịch sử và chứng từ theo phạm vi truy cập được cấp.
+
+### 3.4. Nhiều lần đóng góp
+
+Một hộ được đóng góp nhiều lần trong cùng đợt.
 
 Mỗi lần đóng mới:
 
@@ -67,79 +71,129 @@ Mỗi lần đóng mới:
 - Có mã giao dịch riêng.
 - Được cộng vào tổng đóng góp nếu chưa bị hủy.
 
-Không đặt ràng buộc duy nhất theo tổ hợp hộ, khoản thu và kỳ để ngăn nhiều lần đóng góp.
+Không đặt UNIQUE theo hộ, khoản thu và đợt để ngăn nhiều lần đóng góp.
 
-## 4. Quy ước API
+## 4. Quy ước dữ liệu và bảo mật
 
-### 4.1. Dữ liệu
+### 4.1. Định dạng
 
 - Endpoint bắt đầu bằng `/api`.
 - Request và response sử dụng JSON.
 - Tên trường sử dụng `camelCase`.
 - ID là số nguyên lớn hơn `0`.
-- Tiền sử dụng đơn vị VND.
-- Backend xử lý tiền bằng `BigDecimal`, database dùng `DECIMAL`.
-- Không sử dụng `float` hoặc `double` làm cơ sở tính tiền.
 - Thời điểm trả về sử dụng ISO 8601 có thông tin múi giờ.
+- Sử dụng quy ước múi giờ `Asia/Ho_Chi_Minh`.
+- Văn bản được trim đầu/cuối; trường tùy chọn rỗng được chuẩn hóa thành `null`.
 
-Theo schema hiện tại, số tiền lưu với hai chữ số thập phân. API không tự làm tròn đầu vào vượt độ chính xác được phép; trả lỗi để người dùng kiểm tra.
+### 4.2. Tiền
 
-Nếu nhóm chốt chỉ nhận số nguyên đồng, cần cập nhật validation và test tương ứng.
+V1.0 chỉ nhận số nguyên đồng VND:
 
-### 4.2. Xác thực và quyền
+- Số tiền phải lớn hơn `0`.
+- Giá trị có phần lẻ khác `0` bị từ chối.
+- Không tự làm tròn để chấp nhận request.
+- Các cách biểu diễn số tương đương như `100000` và `100000.00` được hiểu là cùng giá trị.
+- Với cột `DECIMAL(15,2)` hiện tại, số nguyên tối đa là `9999999999999`.
 
-| Thao tác | Quyền đề xuất |
+Backend sử dụng `BigDecimal`, database sử dụng `DECIMAL`. Không dùng `float` hoặc `double` làm cơ sở tính tiền.
+
+### 4.3. Quyền
+
+| Thao tác | Quyền |
 |---|---|
 | Ghi nhận đóng góp | `PAYMENT_RECORD` |
-| Xem danh sách và chi tiết | `PAYMENT_RECORD` hoặc `REPORT_VIEW` |
-| Hủy giao dịch | `PAYMENT_CANCEL`, theo thiết kế US-14 |
+| Xem danh sách hoặc chi tiết | Có `PAYMENT_RECORD` hoặc `REPORT_VIEW` |
+| Hủy giao dịch | `PAYMENT_CANCEL`, theo hợp đồng US-14 |
 
-Ma trận quyền phải được nhóm duyệt trước khi áp dụng.
+Các endpoint yêu cầu phiên đăng nhập hợp lệ.
 
-Các API yêu cầu phiên đăng nhập hợp lệ. API thay đổi dữ liệu yêu cầu CSRF token theo cơ chế bảo mật chung.
+Request tạo giao dịch yêu cầu CSRF token theo hợp đồng xác thực chung.
 
-Backend lấy người thu từ phiên đăng nhập. Frontend không gửi `collectorId` hoặc ID người thao tác để quyết định actor.
+Người thu được lấy từ phiên đăng nhập, không nhận ID người thu do frontend quyết định.
 
-## 5. Chống ghi nhận trùng
+## 5. Dữ liệu lựa chọn trên form
 
-### 5.1. Vị trí truyền khóa
+### 5.1. Hộ gia đình
 
-Request tạo giao dịch phải có header:
+Sử dụng API danh sách hộ trong `api-search.md`.
+
+Form tạo giao dịch chỉ cho chọn hộ đang hoạt động. Hợp đồng bộ lọc trạng thái hộ cần được cập nhật đồng bộ trong tài liệu tra cứu.
+
+### 5.2. Khoản thu tự nguyện
+
+Sử dụng endpoint đọc dùng chung:
+
+```http
+GET /api/fees?type=VOLUNTARY&active=true&page=0&size=20
+```
+
+### 5.3. Kỳ/đợt của khoản thu
+
+```http
+GET /api/fees/{feeId}/periods?status=OPEN&page=0&size=20
+```
+
+Quy ước trạng thái:
+
+| API | Database |
+|---|---|
+| `DRAFT` | `CHUAN_BI` |
+| `OPEN` | `DANG_THU` |
+| `CLOSED` | `DA_KET_THUC` |
+
+Hai endpoint khoản thu và kỳ/đợt được mô tả đầy đủ trong `api-financial-queries.md`.
+
+Yêu cầu tích hợp:
+
+- Người có `PAYMENT_RECORD` phải đọc được dữ liệu phục vụ form.
+- Không bắt buộc có quyền sửa cấu hình chỉ để chọn khoản thu.
+- Khi đổi khoản thu, xóa lựa chọn đợt cũ và tải lại các đợt tương ứng.
+- Hỗ trợ phân trang hoặc tìm thêm lựa chọn.
+- Không mặc định trang đầu chứa toàn bộ dữ liệu.
+- Không hard-code ID hoặc truy cập trực tiếp database từ frontend.
+
+Các endpoint phục vụ dropdown phải được triển khai trước khi bỏ chế độ mock của form.
+
+## 6. Chống ghi nhận trùng
+
+### 6.1. Header
+
+Request tạo giao dịch bắt buộc có:
 
 ```http
 Idempotency-Key: 7ea6c133-0c91-4699-95bf-e3f6c3e6bb24
 ```
 
-Quy tắc đề xuất:
+Quy tắc:
 
-- Chuỗi ASCII không chứa khoảng trắng.
-- Độ dài từ 1 đến 80 ký tự, phù hợp cột `request_id`.
+- Dài từ 1 đến 80 ký tự.
+- Chỉ dùng chữ cái ASCII, chữ số, dấu gạch ngang hoặc gạch dưới.
 - Khuyến nghị frontend sinh UUID.
-- Backend lưu khóa vào `giao_dich_thu.request_id`.
+- Backend lưu vào `giao_dich_thu.request_id`.
 - Không gửi thêm `requestId` trong body.
+- Khóa không phải mã giao dịch để hiển thị cho người dùng.
 
-### 5.2. Cách frontend sử dụng
+### 6.2. Cách frontend sử dụng
 
-- Tạo khóa trước lần gửi đầu tiên của một thao tác đóng góp.
-- Khi timeout hoặc mất kết nối và cần gửi lại cùng thao tác, giữ nguyên khóa và nội dung.
-- Khi bắt đầu một lần đóng góp mới, tạo khóa mới.
-- Nếu request trước chưa rõ kết quả, không đổi khóa rồi gửi lại ngay.
+- Sinh khóa trước lần gửi đầu của một thao tác.
+- Retry cùng thao tác phải giữ nguyên khóa và dữ liệu.
+- Một lần đóng góp mới phải có khóa mới.
+- Không tự đổi khóa khi request trước chưa rõ kết quả.
+- Không tự động retry request ghi tiền bằng một khóa mới.
 
-Vô hiệu hóa nút khi đang gửi chỉ hỗ trợ giao diện, không thay thế cơ chế tại backend.
-
-### 5.3. Hành vi backend
+### 6.3. Cách backend xử lý
 
 | Trường hợp | Kết quả |
 |---|---|
-| Khóa chưa tồn tại, dữ liệu hợp lệ | Tạo giao dịch, trả `201` |
-| Khóa đã tồn tại, cùng thao tác, cùng người gửi và cùng dữ liệu nghiệp vụ | Trả giao dịch đã tạo, HTTP `200` |
-| Khóa đã tồn tại nhưng khác nội dung hoặc ngữ cảnh thao tác | Trả `409 IDEMPOTENCY_KEY_CONFLICT` |
+| Khóa chưa có và dữ liệu hợp lệ | Tạo giao dịch, trả `201` |
+| Khóa đã có, cùng thao tác, người gửi và nội dung | Trả giao dịch cũ, HTTP `200` |
+| Khóa đã có nhưng khác nội dung hoặc ngữ cảnh | Trả `409 IDEMPOTENCY_KEY_CONFLICT` |
 
-Backend phải xác thực và kiểm tra quyền trước khi xử lý trả lại giao dịch cũ.
+Backend phải xác thực và kiểm tra quyền trước khi trả lại giao dịch cũ.
 
-Nội dung so sánh gồm dữ liệu đã chuẩn hóa:
+Đối chiếu dữ liệu đã chuẩn hóa:
 
-- Hộ gia đình.
+- Hộ.
 - Khoản thu.
 - Kỳ/đợt.
 - Số tiền.
@@ -148,21 +202,31 @@ Nội dung so sánh gồm dữ liệu đã chuẩn hóa:
 - Ghi chú.
 - Người ghi nhận và loại thao tác.
 
-Không so sánh chuỗi JSON thô vì thứ tự trường hoặc cách biểu diễn số có thể khác nhau.
+Không so sánh chuỗi JSON thô. Thứ tự trường và cách biểu diễn số có thể khác nhưng cùng ý nghĩa.
 
-### 5.4. Request đồng thời và giao dịch đã hủy
+Các nhãn hiển thị như tên hộ, tên khoản thu không thuộc nội dung request để so sánh.
 
+### 6.4. Request đồng thời
+
+- UNIQUE tại database bảo vệ việc trùng khóa.
 - Hai request cùng khóa không được tạo hai giao dịch.
-- Ràng buộc UNIQUE tại database là lớp bảo vệ cuối cùng.
-- Khi gặp khóa trùng, backend đọc giao dịch đã commit, đối chiếu nội dung và xử lý theo bảng trên.
-- Không bắt lỗi duplicate rồi tiếp tục tùy tiện trong transaction đã bị đánh dấu rollback; cần tổ chức transaction phù hợp.
-- Nếu giao dịch cũ đã bị hủy, gửi lại khóa cũ chỉ trả trạng thái hiện tại của giao dịch đó; không tạo lại giao dịch.
-- Nếu cần ghi nhận tiền mới sau khi hủy, dùng thao tác và khóa mới.
-- Không ghi nhật ký tạo giao dịch thành công lần nữa chỉ vì request được gửi lại.
+- Backend xử lý xung đột bằng cách đọc giao dịch đã commit và đối chiếu nội dung.
+- Nếu request trước còn đang xử lý và hết thời gian chờ, trả lỗi có kiểm soát; frontend không được tự coi là giao dịch chưa tồn tại.
+- Cần tổ chức transaction phù hợp khi bắt duplicate; không tiếp tục ghi tùy tiện trong transaction đã bị đánh dấu rollback.
 
-## 6. API ghi nhận đóng góp
+### 6.5. Retry giao dịch đã hủy
 
-### 6.1. Phương thức và đường dẫn
+Nếu khóa cũ trỏ đến giao dịch đã hủy:
+
+- Không tạo lại giao dịch.
+- Trả trạng thái hiện tại của giao dịch cũ khi đáp ứng điều kiện replay.
+- Một lần ghi nhận tiền mới phải dùng khóa mới.
+
+Không tạo thêm nhật ký ghi thu thành công chỉ vì request cũ được gửi lại.
+
+## 7. API ghi nhận đóng góp
+
+### 7.1. Endpoint
 
 ```http
 POST /api/voluntary-contributions
@@ -170,9 +234,9 @@ Content-Type: application/json
 Idempotency-Key: 7ea6c133-0c91-4699-95bf-e3f6c3e6bb24
 ```
 
-CSRF header được gửi theo cấu hình xác thực chung, độc lập với `Idempotency-Key`.
+CSRF header được gửi theo cấu hình chung, độc lập với `Idempotency-Key`.
 
-### 6.2. Request
+### 7.2. Request
 
 ```json
 {
@@ -186,57 +250,63 @@ CSRF header được gửi theo cấu hình xác thực chung, độc lập vớ
 }
 ```
 
-### 6.3. Mô tả trường
+### 7.3. Validation
 
-| Trường | Kiểu | Bắt buộc | Quy tắc |
-|---|---|---|---|
-| `householdId` | Số nguyên | Có | Hộ phải tồn tại |
-| `feeId` | Số nguyên | Có | Khoản thu phải là tự nguyện |
-| `periodId` | Số nguyên | Có | Đợt thuộc đúng khoản thu và được phép nhận tiền |
-| `amount` | Số | Có | Lớn hơn 0, tối đa 2 chữ số thập phân, không vượt khả năng lưu `DECIMAL(15,2)` |
-| `paymentMethod` | Chuỗi | Có | Một trong các giá trị tại mục 6.4 |
-| `referenceCode` | Chuỗi hoặc `null` | Không | Tối đa 80 ký tự |
-| `note` | Chuỗi hoặc `null` | Không | Tối đa 255 ký tự |
+| Trường | Bắt buộc | Quy tắc |
+|---|---|---|
+| `householdId` | Có | Hộ tồn tại, đang hoạt động |
+| `feeId` | Có | Khoản tự nguyện đang hoạt động |
+| `periodId` | Có | Thuộc khoản thu, trạng thái `OPEN` |
+| `amount` | Có | Số nguyên đồng dương, trong giới hạn lưu |
+| `paymentMethod` | Có | Enum hợp lệ |
+| `referenceCode` | Không | Tối đa 80 ký tự |
+| `note` | Không | Tối đa 255 ký tự |
 
-Văn bản được trim đầu/cuối; giá trị tùy chọn rỗng được chuẩn hóa thành `null`.
+Không nhận:
 
-Không nhận các trường sau từ frontend:
-
-- Mã giao dịch do hệ thống sinh.
+- ID và mã giao dịch do hệ thống sinh.
 - Người thu.
-- Thời điểm ghi nhận.
+- Thời điểm thu.
 - Khoản phải thu.
 - Trạng thái hủy.
+- Các mã/tên dùng để hiển thị.
 
-API này đề xuất ghi nhận khoản tiền tại thời điểm thao tác. Không hỗ trợ người dùng tự nhập lùi hoặc đặt trước thời điểm thu; nhu cầu đó phải được thiết kế bổ sung nếu nhóm xác nhận.
+### 7.4. Hình thức thu
 
-### 6.4. Hình thức thu
-
-| Giá trị API | Giá trị DB |
+| API | Database |
 |---|---|
 | `CASH` | `TIEN_MAT` |
 | `BANK_TRANSFER` | `CHUYEN_KHOAN` |
 | `OTHER` | `KHAC` |
 
-Ghi nhận chuyển khoản chỉ thể hiện thông tin nhân sự nhập vào. API không tự kết nối hoặc đối soát ngân hàng.
+`referenceCode` vẫn tùy chọn khi chuyển khoản. Không yêu cầu nhập mã giả để lưu form.
 
-### 6.5. Luồng xử lý
+Ghi nhận chuyển khoản không có nghĩa hệ thống đã tự đối soát ngân hàng.
+
+### 7.5. Thời điểm thu
+
+Backend xác định thời điểm thu khi xử lý giao dịch mới và lưu cố định.
+
+API này chưa hỗ trợ người dùng nhập lùi hoặc đặt trước thời điểm thu. Thời điểm trả về phải tuân theo quy ước múi giờ chung.
+
+Quy định này áp dụng cho giao dịch thu tiền, không thay đổi quy tắc ngày cư trú.
+
+### 7.6. Luồng xử lý
 
 1. Kiểm tra phiên, quyền và CSRF.
-2. Kiểm tra khóa request và cấu trúc dữ liệu.
-3. Nếu khóa đã tồn tại, xử lý theo quy tắc idempotency.
-4. Nếu là request mới, kiểm tra hộ, khoản thu và đợt.
-5. Kiểm tra số tiền và các điều kiện nghiệp vụ.
-6. Sinh mã giao dịch duy nhất.
-7. Lưu giao dịch với `id_khoan_phai_thu = NULL`.
-8. Ghi nhật ký trong cùng transaction.
-9. Commit rồi trả kết quả.
+2. Kiểm tra khóa request và dữ liệu.
+3. Nếu khóa đã tồn tại, xử lý replay hoặc xung đột.
+4. Nếu là giao dịch mới, kiểm tra hộ, khoản thu và đợt.
+5. Sinh mã giao dịch duy nhất.
+6. Lưu giao dịch với `id_khoan_phai_thu = NULL`.
+7. Ghi nhật ký trong cùng transaction.
+8. Commit rồi trả kết quả.
 
-Không tạo dòng trong bảng `khoan_phai_thu`.
+Không tạo dòng trong `khoan_phai_thu`.
 
-Việc replay request đã thành công không bị biến thành giao dịch mới chỉ vì đợt hiện đã kết thúc; vẫn phải kiểm tra quyền và đối chiếu đúng request cũ.
+Backend phải bảo đảm điều kiện trạng thái không bị bỏ qua do request đồng thời với thao tác đóng đợt hoặc ngừng khoản thu.
 
-### 6.6. Phản hồi tạo mới thành công
+### 7.7. Response tạo mới
 
 ```http
 201 Created
@@ -247,128 +317,115 @@ Việc replay request đã thành công không bị biến thành giao dịch m�
   "id": 1001,
   "transactionCode": "GD-TN-000001",
   "householdId": 101,
+  "householdCode": "HO-001",
+  "apartmentCode": "A1201",
   "feeId": 12,
+  "feeName": "Quỹ khuyến học",
   "periodId": 25,
+  "periodName": "Đợt vận động quỹ khuyến học 2026",
   "amount": 100000,
+  "currency": "VND",
   "paymentMethod": "CASH",
   "referenceCode": null,
   "note": "Đóng góp quỹ khuyến học.",
-  "collectedAt": "2026-12-09T15:30:00+07:00",
+  "collectedAt": "2026-12-10T09:30:00+07:00",
   "collectedBy": {
     "id": 3,
-    "username": "thuphi01"
+    "username": "thuphi01",
+    "fullName": "Nguyễn Văn Bình"
   },
   "status": "VALID",
   "cancellation": null
 }
 ```
 
-Mã giao dịch trong ví dụ chỉ minh họa; quy tắc đánh mã được nhóm thống nhất riêng.
+Mã giao dịch trong ví dụ chỉ minh họa.
 
-Response không có `remainingAmount` hoặc số nợ, vì giao dịch tự nguyện không gắn nghĩa vụ phải đóng.
+Các trường mã/tên do backend cung cấp để frontend hiển thị. Nếu chưa lưu snapshot, tên hiển thị là dữ liệu hiện có, không phải bản phát hành bất biến trong quá khứ.
 
-### 6.7. Phản hồi khi gửi lại
+Response không có số nợ hoặc số còn phải đóng.
 
-Cùng khóa và cùng nội dung hợp lệ:
+### 7.8. Response replay
 
-```http
-200 OK
-```
+Cùng khóa và cùng nội dung hợp lệ trả `200 OK`, theo cấu trúc tại mục 7.7 và trạng thái hiện tại của giao dịch.
 
-Trả giao dịch cũ theo cùng cấu trúc response, không tạo thêm bản ghi.
+Không kiểm tra điều kiện đợt đang mở để biến request cũ thành giao dịch mới. Quyền đọc dữ liệu và điều kiện replay vẫn phải được kiểm tra.
 
-`status` phản ánh trạng thái hiện tại:
+## 8. API xem chi tiết
 
-| Giá trị | Ý nghĩa |
-|---|---|
-| `VALID` | Giao dịch còn hiệu lực |
-| `CANCELLED` | Giao dịch đã bị hủy |
-
-## 7. API xem chi tiết đóng góp
-
-### 7.1. Phương thức và đường dẫn
+### 8.1. Endpoint
 
 ```http
 GET /api/voluntary-contributions/{contributionId}
 ```
 
-`contributionId` là ID giao dịch thu tự nguyện, tương ứng `giao_dich_thu.id_giao_dich`.
+`contributionId` là ID giao dịch trong `giao_dich_thu`.
 
-### 7.2. Quy tắc
+### 8.2. Quy tắc
 
-- Yêu cầu quyền đọc theo mục 4.2.
+- Yêu cầu quyền đọc.
+- Chỉ trả giao dịch thuộc khoản tự nguyện.
 - Không thay đổi dữ liệu.
-- Chỉ trả giao dịch thuộc khoản thu tự nguyện.
-- ID không tồn tại hoặc thuộc giao dịch bắt buộc trả `404 VOLUNTARY_CONTRIBUTION_NOT_FOUND`.
+- Không tồn tại hoặc ID thuộc giao dịch bắt buộc trả `404 VOLUNTARY_CONTRIBUTION_NOT_FOUND`.
 
-### 7.3. Phản hồi
+### 8.3. Response
 
-Trả `200` với cấu trúc như phản hồi tạo mới.
+Trả `200` với cấu trúc tại mục 7.7.
 
 Nếu đã hủy:
 
+- `status = CANCELLED`.
+- Giữ nguyên số tiền giao dịch gốc.
+- `cancellation` có nội dung:
+
 ```json
 {
-  "id": 1001,
-  "transactionCode": "GD-TN-000001",
-  "householdId": 101,
-  "feeId": 12,
-  "periodId": 25,
-  "amount": 100000,
-  "paymentMethod": "CASH",
-  "referenceCode": null,
-  "note": "Đóng góp quỹ khuyến học.",
-  "collectedAt": "2026-12-09T15:30:00+07:00",
-  "collectedBy": {
-    "id": 3,
-    "username": "thuphi01"
+  "cancelledAt": "2026-12-10T10:00:00+07:00",
+  "cancelledBy": {
+    "id": 1,
+    "username": "admin",
+    "fullName": "Quản trị viên"
   },
-  "status": "CANCELLED",
-  "cancellation": {
-    "cancelledAt": "2026-12-09T16:00:00+07:00",
-    "cancelledBy": {
-      "id": 1,
-      "username": "admin"
-    },
-    "reason": "Ghi nhận nhầm giao dịch."
-  }
+  "reason": "Ghi nhận nhầm giao dịch."
 }
 ```
 
-## 8. API tra cứu danh sách đóng góp
+Không biến số tiền giao dịch đã hủy thành 0.
 
-### 8.1. Phương thức và đường dẫn
+## 9. API danh sách đóng góp
+
+### 9.1. Endpoint
 
 ```http
 GET /api/voluntary-contributions
 ```
 
-### 8.2. Tham số
+### 9.2. Bộ lọc
 
 | Tham số | Bắt buộc | Ý nghĩa |
 |---|---|---|
-| `householdId` | Không | Lọc theo hộ |
-| `feeId` | Không | Lọc theo khoản thu tự nguyện |
-| `periodId` | Không | Lọc theo đợt |
+| `householdId` | Không | Theo hộ |
+| `feeId` | Không | Theo khoản tự nguyện |
+| `periodId` | Không | Theo đợt |
 | `status` | Không | `VALID` hoặc `CANCELLED`; bỏ trống lấy cả hai |
-| `fromDate` | Không | Ngày bắt đầu tra cứu |
-| `toDate` | Không | Ngày kết thúc tra cứu |
-| `page` | Không | Mặc định 0; không âm |
-| `size` | Không | Mặc định 20; từ 1 đến 100 |
+| `fromDate` | Không | Ngày đầu khoảng tra cứu |
+| `toDate` | Không | Ngày cuối khoảng tra cứu |
+| `page` | Không | Mặc định 0, không âm |
+| `size` | Không | Mặc định 20, từ 1 đến 100 |
 
-Các bộ lọc được kết hợp bằng AND.
+Các bộ lọc kết hợp bằng AND.
 
-Nếu cùng có hai ngày, `fromDate <= toDate`.
+Ngày lọc theo `collectedAt`, sử dụng múi giờ `Asia/Ho_Chi_Minh`, bao gồm toàn bộ ngày bắt đầu và ngày kết thúc.
 
-Lọc theo ngày thu, sử dụng múi giờ `Asia/Ho_Chi_Minh`, bao gồm toàn bộ ngày bắt đầu và ngày kết thúc.
+Nếu có đủ hai ngày, yêu cầu `fromDate <= toDate`.
 
-Ví dụ:
+### 9.3. Ví dụ
 
 ```http
 GET /api/voluntary-contributions?householdId=101&periodId=25&status=VALID&page=0&size=20
 ```
 
-### 8.3. Phản hồi
+### 9.4. Response
 
 ```json
 {
@@ -377,11 +434,21 @@ GET /api/voluntary-contributions?householdId=101&periodId=25&status=VALID&page=0
       "id": 1001,
       "transactionCode": "GD-TN-000001",
       "householdId": 101,
+      "householdCode": "HO-001",
+      "apartmentCode": "A1201",
       "feeId": 12,
+      "feeName": "Quỹ khuyến học",
       "periodId": 25,
+      "periodName": "Đợt vận động quỹ khuyến học 2026",
       "amount": 100000,
+      "currency": "VND",
       "paymentMethod": "CASH",
-      "collectedAt": "2026-12-09T15:30:00+07:00",
+      "collectedAt": "2026-12-10T09:30:00+07:00",
+      "collectedBy": {
+        "id": 3,
+        "username": "thuphi01",
+        "fullName": "Nguyễn Văn Bình"
+      },
       "status": "VALID"
     }
   ],
@@ -392,44 +459,48 @@ GET /api/voluntary-contributions?householdId=101&periodId=25&status=VALID&page=0
 }
 ```
 
-Sắp xếp theo thời điểm thu giảm dần, sau đó theo ID giảm dần.
+Sắp xếp theo `collectedAt` giảm dần, sau đó `id` giảm dần.
 
-Không có kết quả trả `200` với `items: []`.
+Không có kết quả hoặc trang vượt dữ liệu trả `200` với `items: []`. Tổng số phản ánh đúng bộ lọc.
 
-Danh sách này không phải API thống kê tổng tiền. Không cộng riêng dữ liệu một trang để kết luận tổng đóng góp toàn đợt.
+Bộ lọc đúng định dạng nhưng không khớp dữ liệu trả danh sách rỗng; tham số sai định dạng trả `400`.
 
-## 9. Mã lỗi
+Không cộng riêng dữ liệu một trang để kết luận tổng đóng góp toàn đợt. Tổng hợp thuộc API thống kê.
+
+## 10. Mã lỗi
 
 | HTTP | Mã lỗi | Tình huống |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | Thiếu trường, sai kiểu, sai số tiền hoặc tham số |
+| `400` | `VALIDATION_ERROR` | Dữ liệu, số tiền, khóa hoặc bộ lọc không hợp lệ |
 | `400` | `IDEMPOTENCY_KEY_REQUIRED` | Thiếu khóa request |
 | `400` | `INVALID_HOUSEHOLD_REFERENCE` | Hộ không tồn tại |
 | `400` | `INVALID_FEE_REFERENCE` | Khoản thu không tồn tại |
 | `400` | `INVALID_PERIOD_REFERENCE` | Đợt không tồn tại hoặc không thuộc khoản thu |
-| `400` | `FEE_NOT_VOLUNTARY` | Chọn khoản thu bắt buộc |
+| `400` | `FEE_NOT_VOLUNTARY` | Chọn khoản bắt buộc |
 | `401` | `UNAUTHENTICATED` | Phiên không hợp lệ |
 | `403` | `FORBIDDEN` | Thiếu quyền |
-| `403` | `CSRF_INVALID` | CSRF token thiếu/sai theo cơ chế bảo mật |
+| `403` | `CSRF_INVALID` | CSRF không hợp lệ |
 | `404` | `VOLUNTARY_CONTRIBUTION_NOT_FOUND` | Không tìm thấy giao dịch tự nguyện |
-| `409` | `CONTRIBUTION_PERIOD_NOT_OPEN` | Đợt không được phép nhận đóng góp |
+| `409` | `HOUSEHOLD_INACTIVE` | Hộ không còn hoạt động |
 | `409` | `FEE_INACTIVE` | Khoản thu không còn hoạt động |
-| `409` | `IDEMPOTENCY_KEY_CONFLICT` | Khóa đã dùng cho nội dung hoặc ngữ cảnh khác |
+| `409` | `CONTRIBUTION_PERIOD_NOT_OPEN` | Đợt không ở trạng thái được thu |
+| `409` | `IDEMPOTENCY_KEY_CONFLICT` | Khóa đã dùng cho nội dung/ngữ cảnh khác |
+| `409` | `REQUEST_IN_PROGRESS` | Request cùng khóa chưa có kết quả cuối cùng sau thời gian chờ |
 | `500` | `INTERNAL_ERROR` | Lỗi ngoài dự kiến |
 
-Ví dụ lỗi số tiền:
+### Ví dụ lỗi tiền
 
 ```json
 {
   "code": "VALIDATION_ERROR",
   "message": "Số tiền đóng góp chưa hợp lệ.",
   "fieldErrors": {
-    "amount": "Số tiền phải lớn hơn 0 và có tối đa 2 chữ số thập phân."
+    "amount": "Số tiền phải là số nguyên đồng và lớn hơn 0."
   }
 }
 ```
 
-Ví dụ lỗi khóa:
+### Ví dụ khóa xung đột
 
 ```json
 {
@@ -441,143 +512,156 @@ Ví dụ lỗi khóa:
 
 Không trả SQL, stack trace hoặc cấu hình nội bộ.
 
-## 10. Transaction, hủy và thống kê
+## 11. Transaction, hủy và chứng từ
 
-### 10.1. Transaction
+### 11.1. Transaction
 
-Lưu giao dịch và nhật ký trong cùng transaction.
+Giao dịch và nhật ký được lưu trong cùng transaction.
 
-Nếu lỗi trước khi commit:
+Nếu lỗi trước commit:
 
 - Không giữ giao dịch dở dang.
-- Không thông báo thành công.
-- Không tạo nghĩa vụ phải thu.
+- Không báo thành công.
+- Không tạo công nợ.
 
-### 10.2. Hủy giao dịch
+### 11.2. Hủy
 
-Giao dịch sai được xử lý bằng nghiệp vụ US-14:
+Theo nghiệp vụ US-14:
 
 - Kiểm tra quyền hủy.
 - Bắt buộc lý do.
-- Giữ bản ghi gốc.
+- Giữ giao dịch gốc.
 - Lưu người hủy và thời điểm.
 - Không hủy hai lần.
-- Loại tiền giao dịch đã hủy khỏi tổng đóng góp hợp lệ.
+- Loại đúng số tiền giao dịch bị hủy khỏi thống kê.
 
-Tài liệu này không tạo một API hủy riêng trùng với API giao dịch chung.
+Không thiết kế thêm một API hủy riêng trùng với API giao dịch chung trong tài liệu này.
 
-### 10.3. Biên nhận
+### 11.3. Biên nhận
 
-Biên nhận lấy từ giao dịch đã commit, thuộc thiết kế US-13.
+Dùng endpoint trong `api-documents.md`:
 
-- Xem hoặc in lại không tạo thêm giao dịch.
-- Giao dịch đã hủy không được thể hiện như còn hiệu lực.
-- Không tạo khóa request thu tiền mới chỉ để in chứng từ.
+```http
+GET /api/transactions/{transactionId}/receipt
+```
 
-### 10.4. Thống kê
+`transactionId` chính là `id` giao dịch trả về từ API đóng góp.
 
-- Tổng hợp riêng với khoản thu bắt buộc.
-- Chỉ cộng giao dịch còn hiệu lực.
-- Hộ không đóng góp không phát sinh nợ.
-- Không có số “còn phải đóng” cho khoản tự nguyện.
-- Hủy một lần đóng chỉ loại số tiền của giao dịch đó; các lần đóng khác giữ nguyên.
+Xem hoặc in lại không tạo giao dịch và không cần `Idempotency-Key`.
 
-## 11. Đối chiếu database
+### 11.4. Thống kê
 
-| Trường API | Cột DB |
+- Chỉ cộng giao dịch tự nguyện còn hiệu lực.
+- Không cộng lẫn vào tổng thu bắt buộc.
+- Không tính nợ cho hộ không tham gia.
+- Hủy một giao dịch không làm mất các lần đóng khác.
+
+## 12. Đối chiếu database
+
+| Trường API | Nguồn DB |
 |---|---|
 | `id` | `giao_dich_thu.id_giao_dich` |
 | `transactionCode` | `ma_giao_dich` |
 | `householdId` | `id_ho` |
-| `feeId` | `id_khoan_thu` |
-| `periodId` | `id_ky_thu` |
+| `householdCode` | `ho_gia_dinh.ma_ho` |
+| `apartmentCode` | `can_ho.ma_can_ho` |
+| `feeId`, `feeName` | `khoan_thu` |
+| `periodId`, `periodName` | `ky_thu` |
 | `amount` | `so_tien` |
 | `paymentMethod` | `hinh_thuc_thu` |
 | `referenceCode` | `ma_tham_chieu` |
 | `note` | `ghi_chu` |
 | `collectedAt` | `ngay_thu` |
-| `collectedBy.id` | `nguoi_thu_id` |
-| Header `Idempotency-Key` | `request_id` |
+| `collectedBy` | `nguoi_thu_id` liên kết `users` |
+| `Idempotency-Key` | `request_id` |
+| Trạng thái hủy | `huy_giao_dich` |
 
-Các nguyên tắc tích hợp:
+Yêu cầu:
 
-- Dùng bảng `giao_dich_thu`, không bắt buộc tạo bảng đóng góp riêng.
+- Dùng bảng giao dịch hiện có.
 - `id_khoan_phai_thu` phải là `NULL`.
-- Trạng thái hủy được xác định từ `huy_giao_dich`.
-- Không cộng/trừ bộ đếm thu bắt buộc cho giao dịch tự nguyện.
-- Không trả `request_id` trong response chỉ để phục vụ hiển thị.
-- Tên bảng tiếng Việt và tên trường API tiếng Anh được ánh xạ tại backend.
+- Không cập nhật bộ đếm thu bắt buộc.
+- Người thu phải là tài khoản hợp lệ lấy từ session.
+- UNIQUE trên `request_id` được giữ.
+- Kiểm tra quy tắc tiền nguyên đồng ở backend; DB có thể bổ sung ràng buộc tương ứng sau khi đánh giá dữ liệu cũ.
+- Khi truy vấn danh sách, tránh phát sinh một lời gọi riêng cho từng hộ, khoản thu hoặc người thu chỉ để lấy nhãn.
 
-## 12. Hướng dẫn frontend
+## 13. Hướng dẫn frontend
 
-### 12.1. Biểu mẫu
+### Form tạo
 
-- Chọn hộ.
-- Chọn khoản thu tự nguyện.
-- Chọn đợt thuộc khoản thu đó.
-- Nhập số tiền.
-- Chọn hình thức thu.
-- Nhập mã tham chiếu và ghi chú nếu có.
+1. Chọn hộ đang hoạt động.
+2. Chọn khoản tự nguyện đang hoạt động.
+3. Chọn đợt `OPEN` của khoản đó.
+4. Nhập số nguyên đồng dương.
+5. Chọn hình thức thu.
+6. Nhập mã tham chiếu và ghi chú nếu có.
 
-Danh sách hộ, khoản thu và đợt lấy từ API quản lý tương ứng sau khi hợp đồng chung được chốt. Không lấy trực tiếp từ database và không hard-code ID.
+`referenceCode` không bắt buộc khi chuyển khoản.
 
-### 12.2. Khi gửi
+### Khi gửi
 
-1. Kiểm tra dữ liệu cơ bản.
-2. Tạo khóa cho thao tác mới.
-3. Gửi request kèm cookie, CSRF và `Idempotency-Key`.
-4. Vô hiệu hóa nút trong lúc xử lý.
-5. Thành công thì hiển thị mã giao dịch và tải lại danh sách.
+- Kiểm tra dữ liệu cơ bản.
+- Sinh khóa cho thao tác mới.
+- Gửi cookie, CSRF và `Idempotency-Key`.
+- Khóa nút trong lúc xử lý.
+- Thành công thì hiển thị mã giao dịch và tải lại dữ liệu.
 
-Không tự hiển thị “đã thu thành công” trước phản hồi backend.
+### Khi mất kết nối hoặc đang chờ
 
-### 12.3. Khi mất kết nối
+- Giữ nguyên khóa và nội dung.
+- Không mặc định đã thất bại.
+- Cho thử lại cùng khóa.
+- Không tự đổi khóa để tránh lỗi.
+- Nếu muốn nhập nội dung khác, xác minh kết quả thao tác cũ trước.
 
-Không mặc định giao dịch đã thất bại.
+### Danh sách và chi tiết
 
-- Giữ khóa và nội dung của thao tác đang chưa rõ kết quả.
-- Cho phép thử lại cùng khóa.
-- Nếu muốn thay đổi dữ liệu, phải xác minh kết quả thao tác cũ trước khi bắt đầu thao tác mới.
+- Hiển thị mã hộ, căn hộ, tên khoản, tên đợt và họ tên người thu.
+- Dùng ID cho thao tác, không dùng nhãn làm khóa.
+- Thể hiện rõ giao dịch đã hủy.
+- Cho mở biên nhận bằng ID giao dịch.
+- Lịch sử không bị ẩn chỉ vì hộ hoặc đợt đã ngừng hoạt động.
 
-## 13. Tình huống kiểm thử
+## 14. Tình huống kiểm thử
 
 | Mã | Tình huống | Kết quả mong đợi |
 |---|---|---|
-| VOL-01 | Đóng góp 100.000 đồng hợp lệ | Tạo một giao dịch, trả `201` |
-| VOL-02 | Đóng nhiều lần, dùng khóa khác nhau | Tạo các giao dịch riêng |
-| VOL-03 | Số tiền bằng 0 hoặc âm | Trả `400`, không lưu |
-| VOL-04 | Số tiền quá độ chính xác/giới hạn lưu | Trả `400` |
-| VOL-05 | Hộ không tồn tại | Từ chối |
-| VOL-06 | Chọn khoản bắt buộc | Từ chối |
-| VOL-07 | Đợt không thuộc khoản thu | Từ chối |
-| VOL-08 | Đợt chưa mở hoặc đã kết thúc | Từ chối theo quy tắc được duyệt |
-| VOL-09 | Thiếu khóa request | Trả `400` |
-| VOL-10 | Cùng khóa, cùng nội dung | Trả giao dịch cũ, không thu hai lần |
-| VOL-11 | Cùng khóa, khác nội dung | Trả `409` |
-| VOL-12 | Hai request cùng khóa đồng thời | Chỉ tạo một giao dịch |
-| VOL-13 | Retry giao dịch đã hủy | Không tạo lại; trả trạng thái đã hủy |
-| VOL-14 | Thiếu quyền hoặc CSRF không hợp lệ | Bị từ chối |
-| VOL-15 | Lỗi ghi nhật ký | Rollback giao dịch |
-| VOL-16 | Hộ không tham gia | Không có khoản phải thu/công nợ tự nguyện |
-| VOL-17 | Hủy một lần đóng | Chỉ loại tiền của giao dịch bị hủy |
-| VOL-18 | In lại biên nhận | Không tạo giao dịch mới |
-| VOL-19 | Danh sách không có kết quả | Trả `200`, danh sách rỗng |
-| VOL-20 | Xem ID giao dịch bắt buộc qua API này | Trả `404` |
+| VOL-01 | Đóng góp hợp lệ | Tạo một giao dịch, trả `201` |
+| VOL-02 | Hai lần đóng mới, khóa khác nhau | Tạo hai giao dịch |
+| VOL-03 | Tiền bằng 0 hoặc âm | Trả `400` |
+| VOL-04 | Tiền có phần lẻ khác 0 | Trả `400`, không tự làm tròn |
+| VOL-05 | Tiền vượt giới hạn lưu | Trả `400` |
+| VOL-06 | Hộ không tồn tại hoặc ngừng hoạt động | Từ chối theo mã lỗi phù hợp |
+| VOL-07 | Chọn khoản bắt buộc/ngừng hoạt động | Từ chối |
+| VOL-08 | Đợt sai khoản hoặc không OPEN | Từ chối |
+| VOL-09 | Chuyển khoản không có mã tham chiếu | Chấp nhận nếu dữ liệu khác hợp lệ |
+| VOL-10 | Thiếu khóa request | Trả `400` |
+| VOL-11 | Cùng khóa, cùng nội dung | Trả giao dịch cũ, không thu hai lần |
+| VOL-12 | Cùng khóa, khác nội dung | Trả `409` |
+| VOL-13 | Hai request cùng khóa đồng thời | Chỉ có một giao dịch |
+| VOL-14 | Retry giao dịch đã hủy | Không tạo lại, phản ánh trạng thái hủy |
+| VOL-15 | Thiếu quyền hoặc CSRF không hợp lệ | Bị từ chối |
+| VOL-16 | Lỗi ghi nhật ký | Rollback |
+| VOL-17 | Hộ không tham gia | Không có công nợ tự nguyện |
+| VOL-18 | Hủy một lần đóng | Chỉ loại tiền của lần đó |
+| VOL-19 | Response danh sách và chi tiết | Có đủ nhãn và collectedBy.fullName |
+| VOL-20 | In lại biên nhận | Không tạo giao dịch |
+| VOL-21 | Hộ/đợt đã ngừng hoạt động | Vẫn xem được lịch sử theo quyền |
+| VOL-22 | Danh sách không có kết quả | Trả `200`, danh sách rỗng |
+| VOL-23 | Khoản/đợt đổi trạng thái khi đang gửi | Backend kiểm tra nhất quán, không bỏ qua điều kiện |
+| VOL-24 | Xem ID giao dịch bắt buộc qua API này | Trả `404` |
 
-## 14. Nội dung cần nhóm xác nhận
+## 15. Nội dung cần hoàn thiện khi tích hợp
 
-1. Quyền xem danh sách và chi tiết giao dịch.
-2. Chỉ nhận đóng góp khi đợt `DANG_THU` và khoản thu đang hoạt động.
-3. Có cho nhận đóng góp của hộ ngừng hoạt động hay không.
-4. Nhận số nguyên đồng hay tối đa hai chữ số thập phân.
-5. Quy tắc sinh mã giao dịch.
-6. Nguồn đồng hồ và cách lưu, trả thời điểm theo múi giờ chung.
-7. Cách nhận diện người tạo request và xử lý khóa trùng giữa các module.
-8. Chính sách xử lý request còn đang thực hiện, lock timeout và deadlock.
-9. API cung cấp danh sách khoản thu, đợt cho form.
-10. Hành vi điều chỉnh hoặc nhập bổ sung giao dịch quá khứ nếu có nhu cầu.
+- Triển khai và đồng bộ API dropdown trong `api-financial-queries.md`.
+- Bổ sung bộ lọc hộ đang hoạt động trong API danh sách hộ.
+- Thống nhất quy tắc sinh mã giao dịch.
+- Kiểm thử transaction, khóa và retry với backend thực tế.
+- Ghép FK tài khoản, nhật ký và cấu hình quyền DB.
+- Xử lý dữ liệu lịch sử có phần lẻ nếu đã tồn tại trước khi áp dụng quy tắc tiền nguyên đồng.
 
-## 15. Tổng hợp endpoint
+## 16. Tổng hợp endpoint
 
 | Phương thức | Endpoint | Chức năng |
 |---|---|---|
@@ -585,4 +669,4 @@ Không mặc định giao dịch đã thất bại.
 | `GET` | `/api/voluntary-contributions/{contributionId}` | Xem chi tiết |
 | `GET` | `/api/voluntary-contributions` | Tra cứu danh sách |
 
-Tài liệu ghi nhận thiết kế API đề xuất, chưa xác nhận các endpoint đã được triển khai hoặc kiểm thử hoàn tất.
+Tài liệu mô tả hợp đồng API, chưa xác nhận endpoint hoặc thay đổi database đã được triển khai và kiểm thử hoàn tất.
