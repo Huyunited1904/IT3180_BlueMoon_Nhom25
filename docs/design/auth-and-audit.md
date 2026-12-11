@@ -1,76 +1,92 @@
+# Thiết kế & Triển khai Tài khoản, Phân quyền và Nhật ký (Auth & Audit)
 
 **Phụ trách:** Nguyễn Hoàng Nhật Huy  
-**Căn cứ:** `US-01`, `US-02`, `US-03`, `NFR-001`, `NFR-002`, `NFR-005`, `NFR-007` và `docs/design/api.md`.
+**Căn cứ:** `US-01`, `US-02`, `US-03`, `NFR-001`, `NFR-002`, `NFR-005`, `NFR-007`, `docs/design/api.md` và các quyết định đã chốt với nhóm.
 
 ---
 
 ## 1. Thiết kế dữ liệu (`database/auth_audit.sql`)
 
+Toàn bộ khóa chính (`id`) và khóa ngoại (`role_id`, `permission_id`, `actor_user_id`) sử dụng **`BIGINT UNSIGNED`** để khớp với 10 bảng nghiệp vụ H+T (`bluemoon_sql/01_bluemoon_schema.sql`). File đã bổ sung `CREATE DATABASE IF NOT EXISTS bluemoon` và `USE bluemoon;`.
+
 | Bảng | Mục đích | Ràng buộc chính |
 |---|---|---|
-| `roles` | Danh mục vai trò nội bộ | `id` (`PK`), `code` (`UNIQUE`), `name` |
-| `permissions` | Danh mục quyền thao tác chi tiết | `id` (`PK`), `code` (`UNIQUE`), `description` |
+| `roles` | Danh mục vai trò nội bộ | `id` (`BIGINT UNSIGNED PK`), `code` (`UNIQUE`), `name` |
+| `permissions` | Danh mục quyền thao tác chi tiết | `id` (`BIGINT UNSIGNED PK`), `code` (`UNIQUE`), `description` |
 | `role_permissions` | Bảng nối nhiều–nhiều giữa vai trò và quyền | `PK (role_id, permission_id)`, FK tới `roles`, `permissions` |
-| `users` | Tài khoản đăng nhập nội bộ của Ban quản trị | `id` (`PK`), `username` (`UNIQUE`), `password_hash`, `full_name`, `phone`, `role_id` (FK), `status` (`ACTIVE`/`LOCKED`) |
-| `audit_logs` | Nhật ký thao tác quan trọng dùng chung toàn hệ thống | `id` (`PK`), `actor_user_id` (FK), `actor_username`, `action`, `entity_type`, `entity_id`, `summary`, `reason`, `details_json`, `created_at` |
+| `users` | Tài khoản đăng nhập nội bộ của Ban quản trị | `id` (`BIGINT UNSIGNED PK`), `username` (`UNIQUE`), `password_hash`, `full_name`, `phone`, `role_id` (FK), `status` (`ACTIVE`/`LOCKED`) |
+| `audit_logs` | Nhật ký thao tác quan trọng dùng chung toàn hệ thống | `id` (`BIGINT UNSIGNED PK`), `actor_user_id` (FK), `actor_username`, `action`, `entity_type`, `entity_id`, `summary`, `reason`, `details_json`, `created_at` |
 
-### Đề xuất ma trận vai trò và quyền (chốt cùng nhóm)
+### Ma trận vai trò và quyền đã chốt (3 vai trò – 9 mã quyền)
 
 | Vai trò (`roles.code`) | Quyền được gán (`permissions.code`) |
 |---|---|
-| `ADMIN` | Toàn bộ quyền (`USER_MANAGE`, `HOUSEHOLD_READ`, `HOUSEHOLD_WRITE`, `RESIDENT_CHANGE_WRITE`, `FEE_CONFIG`, `PAYMENT_RECORD`, `PAYMENT_CANCEL`, `REPORT_VIEW`, `AUDIT_LOG_VIEW`) |
+| `ADMIN` | Toàn bộ 9 quyền (`USER_MANAGE`, `HOUSEHOLD_READ`, `HOUSEHOLD_WRITE`, `RESIDENT_CHANGE_WRITE`, `FEE_CONFIG`, `PAYMENT_RECORD`, `PAYMENT_CANCEL`, `REPORT_VIEW`, `AUDIT_LOG_VIEW`) |
 | `RESIDENT_MANAGER` | `HOUSEHOLD_READ`, `HOUSEHOLD_WRITE`, `RESIDENT_CHANGE_WRITE` |
 | `FEE_COLLECTOR` | `HOUSEHOLD_READ`, `FEE_CONFIG`, `PAYMENT_RECORD`, `PAYMENT_CANCEL`, `REPORT_VIEW` |
 
 ---
 
-## 2. Luồng nghiệp vụ và bảo mật
+## 2. Hợp đồng API, Xác thực và Bảo mật đã triển khai
 
-### 2.1. Cấp tài khoản nội bộ (`US-01`, `RAW-008`)
+### 2.1. Danh sách API
 
-- **Không có đăng ký công khai.** Chỉ tài khoản có quyền `USER_MANAGE` (mặc định `ADMIN`) mới được tạo tài khoản qua `POST /api/users`.
-- Quy tắc `username`: đề xuất độ dài 3–50 ký tự, chỉ gồm chữ/số/dấu gạch dưới hoặc chấm; cắt khoảng trắng đầu/cuối và kiểm tra trùng không phân biệt hoa/thường (có ràng buộc `UNIQUE` tại MySQL).
-- Mật khẩu: tối thiểu **8 ký tự**, **không tự cắt khoảng trắng**, băm bằng **`BCryptPasswordEncoder`** (`NFR-001`) trước khi lưu vào `users.password_hash`.
-- Việc lưu tài khoản và ghi `audit_logs` thực hiện trong cùng transaction (`@Transactional`).
+| Phương thức | Đường dẫn | Quyền yêu cầu | Ghi chú |
+|---|---|---|---|
+| `GET` | `/api/health` | Công khai | Kiểm tra kết nối DB |
+| `GET` | `/api/auth/csrf` | Công khai | Cấp CSRF token + set cookie `XSRF-TOKEN` |
+| `POST` | `/api/auth/login` | Công khai (cần CSRF) | Đăng nhập bằng session + cookie `JSESSIONID` (`HttpOnly`) |
+| `POST` | `/api/auth/logout` | Công khai (cần CSRF) | Hủy phiên hiện tại, xóa cookie `JSESSIONID`, xoay vòng CSRF |
+| `GET` | `/api/users/me` | Đã đăng nhập | Trả `{ id, username, fullName, phone, role, permissions }` |
+| `POST` | `/api/users` | `USER_MANAGE` (`ADMIN`) | Cấp tài khoản nội bộ (`201 Created`) + ghi `audit_logs` |
+| `PUT` | `/api/users/me/password` | Đã đăng nhập | Đổi mật khẩu, ghi `audit_logs`, giữ phiên hiện tại & thu hồi phiên khác |
+| `GET` | `/api/audit-logs` | `AUDIT_LOG_VIEW` (`ADMIN`) | Xem 50 bản ghi nhật ký mới nhất (chỉ đọc, không có API sửa/xóa) |
 
-### 2.2. Đăng nhập và quản lý phiên (`US-02`)
+### 2.2. CSRF và trình tự gọi từ Frontend (React)
 
-- Sử dụng **session phía backend + cookie phiên (`HttpOnly`)**; không dùng JWT hay lưu thông tin xác thực trong `localStorage`.
-- `POST /api/auth/login` kiểm tra `username`, kiểm tra `status = ACTIVE` và đối chiếu mật khẩu qua `BCryptPasswordEncoder.matches()`.
-- Nếu sai tên đăng nhập hoặc mật khẩu, trả chung `401 UNAUTHORIZED` (`INVALID_CREDENTIALS`) để tránh lộ thông tin tài khoản tồn tại.
-- Khi đăng nhập thành công, backend thay mới session ID để chống session fixation.
-- Khi dev tách origin giữa React (`localhost:5173` / `3000`) và Spring Boot (`localhost:8080`), bật CORS `allowCredentials = true`. Khi triển khai API ghi dữ liệu (`POST`/`PUT`), áp dụng kiểm tra CSRF và trả `403 FORBIDDEN` (`CSRF_INVALID`) nếu token thiếu/sai.
+- Endpoint `GET /api/auth/csrf` mở công khai (gọi được trước khi đăng nhập, gửi kèm `credentials: 'include'`), set cookie `XSRF-TOKEN` (`HttpOnly=false`, `Path=/`, `SameSite=Lax`) và trả JSON:
+  ```json
+  {
+    "headerName": "X-XSRF-TOKEN",
+    "token": "<csrf-token-string>"
+  }
+  ```
+- **Trình tự gọi:**
+  1. Khi khởi động app (hoặc trước thao tác ghi đầu tiên): gọi `GET /api/auth/csrf`.
+  2. Gắn header `X-XSRF-TOKEN: <token>` cho mọi request ghi (`POST`, `PUT`, `DELETE`, bao gồm `/api/auth/login` và `/api/auth/logout`).
+  3. Ngay sau khi đăng nhập hoặc đăng xuất thành công (backend đã xoay vòng CSRF token): gọi lại `GET /api/auth/csrf` để lấy token mới trước thao tác ghi tiếp theo.
+- Thiếu hoặc sai CSRF token → trả `403 Forbidden` với `code: "CSRF_INVALID"`.
+- CORS bật `allowCredentials = true` cho `http://localhost:5173`, `http://localhost:4173` và `http://localhost:3000`.
 
-### 2.3. Kiểm tra quyền dùng chung (`NFR-002`, `WBS 3.4`)
+### 2.3. Quản lý phiên và thu hồi phiên khi đổi mật khẩu
 
-- Mọi thao tác bảo vệ đều phải kiểm tra phiên và quyền ở **backend** (không chỉ ẩn nút trên giao diện).
-- Chưa đăng nhập / phiên hết hạn → trả `401` JSON `{"code":"UNAUTHENTICATED",...}` (không redirect sang trang HTML).
-- Đã đăng nhập nhưng thiếu quyền → trả `403` JSON `{"code":"FORBIDDEN",...}`.
+- Cookie phiên `JSESSIONID` bật `HttpOnly = true`, `SameSite = Lax`, hết hạn sau 30 phút không hoạt động.
+- Đăng nhập thành công gọi `request.changeSessionId()` chống session fixation, lưu `SecurityContext` qua `HttpSessionSecurityContextRepository` và đăng ký phiên vào `UserSessionRegistry`.
+- `PUT /api/users/me/password` lưu mật khẩu băm BCrypt và ghi `audit_logs` trong cùng `@Transactional`; **chỉ sau khi transaction CSDL commit thành công** mới thu hồi tất cả các phiên khác của cùng `userId` qua `UserSessionRegistry.revokeOtherSessions(...)` và giữ nguyên phiên hiện tại.
+- *(Lưu ý phạm vi triển khai: `UserSessionRegistry` lưu ánh xạ phiên trên bộ nhớ ứng dụng, phù hợp mô hình 1 instance backend của v1.0; khi mở rộng nhiều instance cần chuyển sang Spring Session JDBC/Redis).*
 
-### 2.4. Xem thông tin cá nhân và đổi mật khẩu (`US-03`)
+### 2.4. Cấp tài khoản nội bộ (`POST /api/users`)
 
-- `GET /api/users/me` lấy định danh từ session hiện tại, trả DTO `{ id, username, fullName, phone, role }` (không bao giờ trả Entity trực tiếp hoặc `password_hash`).
-- `PUT /api/users/me/password` kiểm tra mật khẩu hiện tại, mật khẩu mới ≥ 8 ký tự và khớp `confirmPassword` → băm BCrypt → cập nhật DB và ghi nhật ký trong cùng transaction → thu hồi các phiên đăng nhập khác, giữ phiên hiện tại.
+- Không có đăng ký công khai; chỉ tài khoản có quyền `USER_MANAGE` (`ADMIN`) được gọi.
+- Request nhận: `username` (3–50 ký tự, `A-Za-z0-9._`, trim, kiểm tra trùng không phân biệt hoa/thường), `password` (≥ 8 ký tự, không trim), `role` (thuộc 3 vai trò đã chốt), `fullName` (bắt buộc, không rỗng sau trim, tối đa 100 ký tự), `phone` (tùy chọn, tối đa 20 ký tự, rỗng chuẩn hóa thành `null`). Không nhận danh sách `permissions` tùy ý.
 
 ---
 
-## 3. Thiết kế Nhật ký thao tác dùng chung (`NFR-005`, `WBS 8.3`)
+## 3. Dịch vụ Nhật ký dùng chung (`AuditLogService`)
 
-- Các module (`USER`, `HOUSEHOLD`, `RESIDENT`, `FEE_ITEM`, `TRANSACTION`...) gọi chung một service ghi vào bảng `audit_logs` trong cùng transaction nghiệp vụ; nếu ghi log thất bại thì rollback thao tác.
-- Các trường bắt buộc: người thực hiện (`actor_user_id`, `actor_username` lấy từ session), hành động (`action`), đối tượng (`entity_type`, `entity_id`), mô tả tiếng Việt (`summary`) và thời điểm (`created_at`).
-- Khi hủy giao dịch (`US-14`), bắt buộc lưu thêm `reason`.
-- **Nguyên tắc bảo mật:** không ghi mật khẩu hoặc `password_hash` vào `summary` hay `details_json`; không cung cấp API sửa hoặc xóa `audit_logs` cho người dùng thông thường.
-- Lưu ý: `audit_logs` theo dõi thao tác trên dữ liệu hệ thống, tách biệt hoàn toàn với lịch sử cư trú (chuyển đến/đi, tạm trú/vắng).
+- Các module nghiệp vụ inject `AuditLogService` và gọi `record(...)` hoặc `recordCancellation(...)` **bên trong method `@Transactional`**.
+- `AuditLogService` dùng `@Transactional(propagation = Propagation.MANDATORY)` để đảm bảo thao tác nghiệp vụ và bản ghi `audit_logs` commit/rollback cùng nhau.
+- Người thực hiện (`actor_user_id`, `actor_username`) luôn lấy từ `SecurityContextHolder` (phiên đăng nhập hiện tại), không nhận actor tùy ý từ frontend.
+- Hủy giao dịch (`PAYMENT_CANCEL`) bắt buộc có `reason` không rỗng.
+- Tự động lọc bỏ mọi trường nhạy cảm (`password`, `passwd`, `hash`, `secret`, `token`, `session`, `cookie`) trước khi lưu vào `details_json`. Không cung cấp API sửa/xóa nhật ký.
 
 ---
 
-## 4. Trạng thái hoàn thành Tuần 1 (09–15/11/2026)
+## 4. Trạng thái triển khai
 
-- **Đã hoàn thành:**
-  - Khởi tạo dự án Spring Boot `4.1.2` (Java 17, Maven Wrapper) và cấu trúc package `config`, `controller`, `service`, `repository`, `entity`, `dto`, `exception`.
-  - Tách cấu hình kết nối MySQL cá nhân (`application-local.properties` nằm trong `.gitignore`, cung cấp `.example` và `backend/README.md`).
-  - Thiết kế 5 bảng `roles`, `permissions`, `role_permissions`, `users`, `audit_logs` và dữ liệu mẫu trong `database/auth_audit.sql`, đã nạp chạy thử trên MySQL 8.0.
-  - Cấu hình `SecurityConfig` (`BCryptPasswordEncoder`, CORS, trả JSON `401`/`403`) và API `GET /api health` kiểm tra truy vấn thật trên bảng `users`.
-- **Chưa triển khai trong Tuần 1 (chuyển sang tuần tiếp theo):**
-  - Triển khai các endpoint `POST /api/users`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/users/me`, `PUT /api/users/me/password`, cơ chế thu hồi các phiên khác và tích hợp CSRF token hoàn chỉnh.
-```
+- **Đã hoàn thành và kiểm thử tự động (`./mvnw test` pass):**
+  - Chuẩn hóa `database/auth_audit.sql` sang `BIGINT UNSIGNED`, thêm `USE bluemoon;`, 4 tài khoản mẫu dùng BCrypt thật (`admin`, `qlcudan01`, `thuphi01`, `locked01`).
+  - Triển khai Entity, Repository, `SecurityConfig` (`@EnableMethodSecurity`, CSRF, CORS `5173`/`4173`/`3000`, chuẩn lỗi JSON `{ code, message, fieldErrors }`), `UserSessionRegistry`, `AuditLogService`, `AuthService`, `UserService`, `AuthController`, `UserController`, `AuditLogController`.
+  - Kiểm thử tích hợp toàn bộ luồng (`AuthAndAuditIntegrationTest`): chưa đăng nhập `401`, thiếu CSRF `403 CSRF_INVALID`, sai mật khẩu `401`, tài khoản khóa `403 ACCOUNT_LOCKED`, đăng nhập đúng + cookie `HttpOnly` + `permissions`, cấp tài khoản `201`/trùng `409`, chặn quyền `403`, đổi mật khẩu + thu hồi phiên khác, đăng xuất, xem nhật ký không lộ mật khẩu và CORS `4173`.
+- **Chờ đồng bộ với nhóm:**
+  - Nối khóa ngoại (`FOREIGN KEY`) từ 5 cột actor trên 10 bảng H+T (`bluemoon_sql/01_bluemoon_schema.sql`) tới `users(id)` và chốt vị trí thư mục SQL chung sau khi thống nhất với Thăng và Hưng.
