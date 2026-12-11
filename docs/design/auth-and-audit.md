@@ -88,5 +88,6 @@ Toàn bộ khóa chính (`id`) và khóa ngoại (`role_id`, `permission_id`, `a
   - Chuẩn hóa `database/auth_audit.sql` sang `BIGINT UNSIGNED`, thêm `USE bluemoon;`, 4 tài khoản mẫu dùng BCrypt thật (`admin`, `qlcudan01`, `thuphi01`, `locked01`).
   - Triển khai Entity, Repository, `SecurityConfig` (`@EnableMethodSecurity`, CSRF, CORS `5173`/`4173`/`3000`, chuẩn lỗi JSON `{ code, message, fieldErrors }`), `UserSessionRegistry`, `AuditLogService`, `AuthService`, `UserService`, `AuthController`, `UserController`, `AuditLogController`.
   - Kiểm thử tích hợp toàn bộ luồng (`AuthAndAuditIntegrationTest`): chưa đăng nhập `401`, thiếu CSRF `403 CSRF_INVALID`, sai mật khẩu `401`, tài khoản khóa `403 ACCOUNT_LOCKED`, đăng nhập đúng + cookie `HttpOnly` + `permissions`, cấp tài khoản `201`/trùng `409`, chặn quyền `403`, đổi mật khẩu + thu hồi phiên khác, đăng xuất, xem nhật ký không lộ mật khẩu và CORS `4173`.
-- **Chờ đồng bộ với nhóm:**
-  - Nối khóa ngoại (`FOREIGN KEY`) từ 5 cột actor trên 10 bảng H+T (`bluemoon_sql/01_bluemoon_schema.sql`) tới `users(id)` và chốt vị trí thư mục SQL chung sau khi thống nhất với Thăng và Hưng.
+- **Tích hợp CSDL với nhóm (Cách A):**
+  - Đã đồng bộ `database/auth_audit.sql` khớp với nhánh `feature/database` (`admin` chèn tường minh `id = 1`, toàn bộ 5 cột actor và bảng `lich_su_doi_quan_he` trên `feature/database` đã nối FK tới `users(id)` và `audit_logs(id)`).
+  - Thứ tự chạy bộ SQL đầy đủ: `database/auth_audit.sql` → `bluemoon_sql/01_bluemoon_schema.sql` → `bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql` → `bluemoon_sql/02_bluemoon_seed_mvp.sql`.

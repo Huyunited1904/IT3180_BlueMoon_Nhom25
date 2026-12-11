@@ -6,13 +6,19 @@
 - **Database:** MySQL 8.0 (cài trực tiếp hoặc chạy qua Docker)
 - **Công cụ build & test:** Maven Wrapper (`./mvnw` / `mvnw.cmd`) đi kèm trong thư mục `backend/`
 
-## 2. Thứ tự chạy script SQL
-1. Đảm bảo MySQL 8.0 đang chạy (nếu dùng Docker: `docker start bluemoon-mysql`).
-2. Nạp script tạo database `bluemoon`, 5 bảng tài khoản – phân quyền – nhật ký (`BIGINT UNSIGNED`) và dữ liệu mẫu tại `../database/auth_audit.sql`:
+## 2. Thứ tự chạy script SQL (theo Cách A đã thống nhất với nhóm)
+1. Đảm bảo MySQL 8.0.16+ đang chạy (nếu dùng Docker: `docker start bluemoon-mysql`) và dùng database mới trống.
+2. Nếu chỉ chạy/kiểm thử riêng module Auth & Audit, nạp script `../database/auth_audit.sql`:
    ```bash
    mysql -u root -p --default-character-set=utf8mb4 < ../database/auth_audit.sql
    ```
-   *(Khi nhóm gộp thêm 10 bảng H+T từ nhánh `feature/database`, chạy `auth_audit.sql` trước rồi mới chạy `01_bluemoon_schema.sql` và script nối khóa ngoại tới `users(id)`.)*
+3. Khi chạy đầy đủ toàn bộ CSDL ghép với nhánh `feature/database` (H+T đã nối FK tới `users(id)` và `audit_logs(id)`), chạy đúng thứ tự từ thư mục gốc repo:
+   1. `database/auth_audit.sql`
+   2. `bluemoon_sql/01_bluemoon_schema.sql`
+   3. `bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql`
+   4. `bluemoon_sql/02_bluemoon_seed_mvp.sql`
+   5. `bluemoon_sql/bluemoon_test.sql` *(chỉ chạy trên DB kiểm thử)*
+   > Lưu ý: Không chạy lại `database/auth_audit.sql` trên DB đã có tài khoản vì script chèn `admin` với `id = 1` tường minh và cập nhật mật khẩu mẫu.
 
 ### Tài khoản mẫu kiểm thử nội bộ (mật khẩu chung: `BlueMoon@123`)
 > Chỉ dùng cho môi trường dev/kiểm thử nội bộ, không dùng cho production.
@@ -75,6 +81,6 @@ curl -i -b /tmp/bm.cookies http://localhost:8080/api/audit-logs
   - `GET /api/audit-logs` (chỉ đọc, phân quyền `AUDIT_LOG_VIEW`) và `AuditLogService` dùng chung trong cùng transaction
   - Bảo vệ CSRF (`403 CSRF_INVALID`), chuẩn lỗi JSON tiếng Việt `{ code, message, fieldErrors }`, CORS cho `localhost:5173`, `localhost:4173`, `localhost:3000`
   - Bộ test tích hợp `AuthAndAuditIntegrationTest` (chạy bằng `./mvnw test`)
-- **Chưa triển khai / chờ tích hợp nhóm:**
-  - Nối khóa ngoại (`FOREIGN KEY`) từ 5 cột actor ở 10 bảng H+T sang `users(id)` (chờ thống nhất thứ tự script và `NOT NULL` với Thăng và Hưng).
+- **Chưa triển khai / chờ tích hợp nhánh:**
+  - Phần nối 5 khóa ngoại (`FOREIGN KEY`) từ các bảng H+T sang `users(id)` và `audit_logs(id)` đã được ghép theo Cách A trên nhánh `feature/database` (cần gộp chung với nhánh `feature/auth-and-audit` khi tích hợp MVP).
   - Các module nghiệp vụ hộ gia đình, cư dân, biến động cư trú, khoản thu, thu tiền, chứng từ và thống kê (do các thành viên khác phụ trách).

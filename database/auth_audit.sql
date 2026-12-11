@@ -1,3 +1,4 @@
+-- Bộ cài mới. Dừng ngay nếu script báo lỗi. Không chạy lại trên DB đang sử dụng.
 -- BlueMoon: Module Tai khoan, Phan quyen va Nhat ky thao tac (Auth & Audit)
 -- Target: MySQL 8.0+ (InnoDB, utf8mb4)
 -- Luu y: Chay file nay truoc cac script tao FK tham chieu toi users(id).
@@ -97,14 +98,9 @@ WHERE r.code = 'FEE_COLLECTOR'
   AND p.code IN ('HOUSEHOLD_READ', 'FEE_CONFIG', 'PAYMENT_RECORD', 'PAYMENT_CANCEL', 'REPORT_VIEW');
 
 -- Tai khoan mau (BCrypt cost 10, mat khau kiem thu: BlueMoon@123)
-INSERT INTO users (username, password_hash, full_name, phone, role_id, status)
-SELECT 'admin', '$2a$10$udoaijLBzsIRMZ.ECPaDHuFtuKiFoB91T6Zc70Y52ue.QhXAfOCxC', 'Quản trị viên BlueMoon', '0900000001', r.id, 'ACTIVE'
-FROM roles r WHERE r.code = 'ADMIN'
-ON DUPLICATE KEY UPDATE
-    password_hash = VALUES(password_hash),
-    full_name = VALUES(full_name),
-    phone = VALUES(phone),
-    status = VALUES(status);
+INSERT INTO users (id, username, password_hash, full_name, phone, role_id, status)
+SELECT 1, 'admin', '$2a$10$udoaijLBzsIRMZ.ECPaDHuFtuKiFoB91T6Zc70Y52ue.QhXAfOCxC', 'Quản trị viên BlueMoon', '0900000001', r.id, 'ACTIVE'
+FROM roles r WHERE r.code = 'ADMIN';
 
 INSERT INTO users (username, password_hash, full_name, phone, role_id, status)
 SELECT 'qlcudan01', '$2a$10$40Oo0YcnlbAhXsVpZaQzc.uK92XBODW0C0hlT8XWUyzVhBkgF29ji', 'Cán bộ Quản lý Cư dân', '0900000002', r.id, 'ACTIVE'
