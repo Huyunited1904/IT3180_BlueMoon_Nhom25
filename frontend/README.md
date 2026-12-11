@@ -1,6 +1,6 @@
 # BlueMoon Frontend (React + Vite)
 
-- **Phụ trách thiết lập:** Nguyễn Trần Tuấn Kiệt (MSSV: 202416257)
+- **Phụ trách:** Nguyễn Trần Tuấn Kiệt (MSSV: 202416257)
 - **Công nghệ:** React 18, JavaScript, HTML, CSS, React Router 6, Vite 5.
 
 ## 1. Yêu cầu môi trường
@@ -8,12 +8,6 @@
 - **Node.js:** Khuyến nghị **Node.js 20 LTS** (hoặc Node.js `>= 18.18`).
 - **npm:** Đi kèm theo Node.js (`>= 9`).
 - **Trình duyệt:** Chrome, Edge hoặc Firefox phiên bản mới.
-
-Kiểm tra phiên bản trên máy:
-```bash
-node -v
-npm -v
-```
 
 ## 2. Cấu hình môi trường
 
@@ -33,42 +27,72 @@ npm -v
 3. Kiểm tra nội dung `.env`:
    ```env
    VITE_API_BASE_URL=http://localhost:8080
+   VITE_AUTH_MODE=api
    ```
-   > File `.env` đã được đưa vào `.gitignore`, không đẩy cấu hình cá nhân lên Git.
+   > File `.env` đã nằm trong `.gitignore`. Không lưu mật khẩu hay session token vào `localStorage`.
 
-## 3. Cài đặt thư viện và chạy ứng dụng
+## 3. Cài đặt và chạy ứng dụng
 
 ```bash
 npm install
 npm run dev
 ```
 
-Mở trình duyệt tại: **http://localhost:5173**
+- Môi trường phát triển: **http://localhost:5173**
+- Kiểm tra bản build production:
+  ```bash
+  npm run build
+  npm run preview
+  ```
+  Mở **http://localhost:4173** (đã được Nhật Huy mở sẵn trong danh sách CORS tại `SecurityConfig.java` trên nhánh `feature/auth-and-audit`).
 
-> **Lưu ý về cổng `5173`:** Cổng này khớp sẵn với danh sách CORS `http://localhost:5173` đã cấu hình tại `backend/.../SecurityConfig.java`.
+## 4. Kiểm tra kết nối thật với Backend (`feature/auth-and-audit`)
 
-Các lệnh khác:
-- Build kiểm tra bản production: `npm run build`
-- Xem trước bản build: `npm run preview`
+1. Khởi chạy MySQL, tạo database `bluemoon` và nạp `database/auth_audit.sql` theo hướng dẫn tại `backend/README.md` (nhánh `feature/auth-and-audit`).
+2. Khởi chạy backend Spring Boot ở cổng `8080` (`mvnw.cmd spring-boot:run` hoặc `./mvnw spring-boot:run`).
+3. Mở **http://localhost:5173/api-test** để xác nhận `GET /api/health` trả đủ `status: "UP"` và `database: "UP"`.
+4. Mở **http://localhost:5173/login** và kiểm tra luồng xác thực thật:
+   - Đăng nhập bằng tài khoản mẫu trong `database/auth_audit.sql` trên nhánh `feature/auth-and-audit` (mật khẩu test chung: `BlueMoon@123`): `admin` (`ADMIN`), `qlcudan01` (`RESIDENT_MANAGER`), `thuphi01` (`FEE_COLLECTOR`), `locked01` (`LOCKED`) → gọi `GET /api/auth/csrf` rồi `POST /api/auth/login` với `credentials: 'include'`, sau đó tự động làm mới CSRF token.
+   - Tải lại trang (`F5`) → tự động gọi `GET /api/users/me` để khôi phục phiên và `permissions`.
+   - Kiểm tra hiển thị menu/nút theo quyền và chặn route `403` khi truy cập trái quyền.
+   - Kiểm tra đổi mật khẩu tại `/profile` (`PUT /api/users/me/password`).
+   - Bấm **Đăng xuất** → gọi `POST /api/auth/logout` và chuyển về `/login`.
 
-## 4. Kiểm tra kết nối React — Spring Boot — MySQL
+## 5. Trạng thái tích hợp: API thật vs Mock Data
 
-1. Khởi chạy MySQL và chạy script khởi tạo `database/auth_audit.sql` theo hướng dẫn tại `backend/README.md`.
-2. Khởi chạy backend Spring Boot (`mvnw.cmd spring-boot:run` trên Windows hoặc `./mvnw spring-boot:run` trên macOS/Linux) ở cổng `8080`.
-3. Chạy frontend (`npm run dev`) và truy cập **http://localhost:5173/api-test**.
-4. Màn hình **Thử gọi API (Health)** sẽ gửi `GET http://localhost:8080/api/health` và hiển thị:
-   - Trạng thái Backend: `UP`
-   - Trạng thái MySQL: `UP`
-   - Kết quả `dbPing`: `1`
-   - Số tài khoản mẫu `sampleUsersCount`: `3` (nếu đã nạp `auth_audit.sql`)
+| Màn hình / Chức năng | Đường dẫn | Trạng thái hiện tại | Ghi chú |
+|---|---|---|---|
+| Kiểm tra kết nối Health | `/api-test` | **API thật** (`GET /api/health`) | Kiểm tra chặt `status === "UP"` và `database === "UP"`, hỗ trợ timeout & hủy request |
+| Đăng nhập / Đăng xuất / Phiên / CSRF | `/login`, `AuthContext` | **API thật** (`GET /api/auth/csrf`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/users/me`) | Có thể tạm đặt `VITE_AUTH_MODE=mock` nếu chỉ muốn xem bố cục khi chưa bật backend |
+| Hồ sơ cá nhân & Đổi mật khẩu (US-03) | `/profile` | **API thật** (`GET /api/users/me`, `PUT /api/users/me/password`) | Hiển thị vai trò & danh sách `permissions` từ backend |
+| Trang chính tổng quan (US-16) | `/dashboard` | **Mock Data** | Chờ backend triển khai API thống kê |
+| Hộ gia đình (US-04, US-15) | `/households` | **Mock Data** | Đã khớp seed `02_bluemoon_seed_mvp.sql` & hiển thị diện tích 2 chữ số thập phân; chờ backend triển khai API |
+| Cư dân & Biến động cư trú (US-05..07, US-15) | `/residents` | **Mock Data** | Đã khớp rule `—` vs `Chưa xác định`, `householdId` bắt buộc, `reason` ≤ 255 ký tự; chờ backend triển khai API |
+| Khoản thu & Chứng từ (US-08..14) | `/fees` | **Mock Data (có nhãn BẢN MẪU)** | Đã khớp `api-documents.md` (người thu, chữ ký, tiền bằng chữ, nhãn BẢN MẪU cả khi in); chờ backend triển khai API |
 
-## 5. Minh bạch dữ liệu giả lập (Mock Data) trong Tuần 1
+## 6. Kết quả kiểm thử nối thật (React + Spring Boot `feature/auth-and-audit` + MySQL 8.0)
 
-| Màn hình | Đường dẫn | Nguồn dữ liệu hiện tại |
-|---|---|---|
-| Thử gọi API (Health) | `/api-test` | **API thật** (`GET /api/health` → Spring Boot → MySQL) |
-| Đăng nhập | `/login` | **Giả lập tuần 1** (kiểm tra validation phía client; chưa nối `POST /api/auth/login`) |
-| Trang chính | `/dashboard` | **Giả lập tuần 1** (số liệu tổng quan mẫu) |
-| Hộ gia đình | `/households` | **Giả lập tuần 1** (2 hộ mẫu `HO-001`, `HO-002`) |
-| Cư dân & Biến động | `/residents` | **Giả lập tuần 1** (khớp DTO `api-search.md`, có kiểm tra ngày hiệu lực US-07) |
-| Khoản thu & Chứng từ | `/fees` | **Giả lập tuần 1** (ví dụ `70 m² × 10.000 đ = 700.000 đ`, hỗ trợ xem trước & in `Ctrl+P`) |
+- **Môi trường kiểm thử:** Windows, Node.js, Vite 5 (`5173` / `4173`), JDK 17 (`17.0.15`), Spring Boot (`feature/auth-and-audit` commit `36eeada`), MySQL Server 8.0 (`database/auth_audit.sql`).
+- **Kết quả build & preview:** `npm run build` (`47 modules transformed`, `exit 0`), `vite preview --port 4173` trả `HTTP 200 OK`.
+- **Kết quả kiểm thử API & Auth thật (12/12 ĐẠT):**
+
+| Mã | Kịch bản kiểm thử | Kết quả thực tế | Trạng thái |
+|---|---|---|---|
+| `TC-01` | `GET /api/health` & CORS (`5173`, `4173`) | `HTTP 200`, `status=UP`, `database=UP`, `dbPing=1`, `sampleUsersCount=4`, có `Access-Control-Allow-Credentials: true` | **ĐẠT** |
+| `TC-02` | `GET /api/users/me` khi chưa đăng nhập | `HTTP 401`, `code=UNAUTHENTICATED` | **ĐẠT** |
+| `TC-03` | `POST /api/auth/login` thiếu `X-XSRF-TOKEN` | `HTTP 403`, `code=CSRF_INVALID` | **ĐẠT** |
+| `TC-04` | `GET /api/auth/csrf` | `HTTP 200`, `headerName=X-XSRF-TOKEN`, cấp cookie `XSRF-TOKEN` | **ĐẠT** |
+| `TC-05` | Đăng nhập sai mật khẩu | `HTTP 401`, `code=INVALID_CREDENTIALS` | **ĐẠT** |
+| `TC-06` | Đăng nhập tài khoản bị khóa (`locked01`) | `HTTP 403`, `code=ACCOUNT_LOCKED` | **ĐẠT** |
+| `TC-07` | Đăng nhập thật `qlcudan01` (`RESIDENT_MANAGER`) | `HTTP 200`, cấp `JSESSIONID` (`HttpOnly`), trả đủ `permissions` | **ĐẠT** |
+| `TC-08` | Khôi phục phiên (`F5`) qua `GET /api/users/me` | `HTTP 200`, giữ đúng `qlcudan01` & `permissions` | **ĐẠT** |
+| `TC-09` | Phân quyền backend (`qlcudan01` → `GET /api/audit-logs`) | `HTTP 403`, `code=FORBIDDEN` | **ĐẠT** |
+| `TC-10` | Đăng xuất thật (`POST /api/auth/logout`) & kiểm tra lại phiên | `logout HTTP 200`, gọi lại `/api/users/me` trả `HTTP 401` | **ĐẠT** |
+| `TC-11` | Đăng nhập `admin` & truy cập `GET /api/audit-logs` | `login HTTP 200`, `/api/audit-logs HTTP 200` | **ĐẠT** |
+| `TC-12` | Đăng nhập `thuphi01` (`FEE_COLLECTOR`) & tách quyền đọc/ghi | Có `HOUSEHOLD_READ`, `PAYMENT_RECORD`, không có `RESIDENT_CHANGE_WRITE` | **ĐẠT** |
+
+## 7. Các điểm còn chờ phía Backend để tích hợp tiếp (Mục 5)
+
+- CSDL đã tích hợp xong giữa `feature/database` (`b3e310a`) và `feature/auth-and-audit` (`36eeada`) — chạy theo thứ tự: `database/auth_audit.sql` → `bluemoon_sql/01_bluemoon_schema.sql` → `02_bluemoon_seed_mvp.sql` → `03_bluemoon_quan_he_cu_tru.sql`.
+- Các module nghiệp vụ trên backend (Hộ gia đình, Cư dân, Chuyển đến/Chuyển đi, Tạm trú/Tạm vắng, Đóng góp tự nguyện, Thông báo & Biên nhận) hiện đã có hợp đồng thiết kế đầy đủ trên nhánh `docs/api`, đang chờ triển khai controller/service phía Spring Boot để nối thay dữ liệu mock theo đúng thứ tự tích hợp.
+- Quy tắc chuyển đi cùng ngày trong `docs/design/api-residence-movements.md` đang chờ Quang Huy cập nhật bản cuối.

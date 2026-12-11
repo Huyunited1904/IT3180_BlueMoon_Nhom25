@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
-// Dữ liệu giả lập tuần 1 — sẽ thay bằng API thống kê (US-16) khi backend hoàn thiện.
+// Dữ liệu giả lập — sẽ thay bằng API thống kê (US-16) khi backend triển khai.
 const MOCK_SUMMARY = [
   { label: 'Tổng số hộ gia đình', value: '120 hộ' },
   { label: 'Tổng số cư dân đang cư trú', value: '415 người' },
@@ -11,13 +12,57 @@ const MOCK_SUMMARY = [
 ];
 
 export default function DashboardPage() {
+  const { user, hasAnyPermission, isMockAuth } = useAuth();
+
   return (
     <div>
       <div className="alert alert-warn">
-        <strong>Lưu ý dữ liệu giả (Mock Data — Tuần 1):</strong> Các số liệu tổng
-        quan dưới đây chỉ dùng minh họa bố cục màn hình chính. Để kiểm tra kết nối
-        thật tới Spring Boot và MySQL, hãy mở mục{' '}
-        <Link to="/api-test">Thử gọi API (Health)</Link>.
+        <strong>Lưu ý dữ liệu giả (Mock Data):</strong> Các số liệu tổng quan
+        dưới đây chỉ minh họa bố cục màn hình chính (US-16 chưa có endpoint
+        backend). Phần <strong>Xác thực ({isMockAuth ? 'đang bật Mock' : 'API thật'})</strong>{' '}
+        và <Link to="/api-test">Thử gọi API (Health)</Link> đã hỗ trợ kết nối
+        trực tiếp Spring Boot &amp; MySQL.
+      </div>
+
+      <div className="card">
+        <h3>Xin chào, {user?.fullName}</h3>
+        <p style={{ marginBottom: 12, color: '#475569' }}>
+          Vai trò hiện tại: <strong>{user?.role}</strong> — Giao diện chỉ hiển
+          thị các mục phù hợp với quyền được cấp từ backend.
+        </p>
+
+        <div className="btn-row">
+          <Link to="/api-test" className="btn btn-primary">
+            Kiểm tra kết nối Backend &amp; MySQL
+          </Link>
+          <Link to="/profile" className="btn">
+            Tài khoản &amp; Đổi mật khẩu (API thật)
+          </Link>
+          {hasAnyPermission(['HOUSEHOLD_READ', 'HOUSEHOLD_WRITE']) && (
+            <Link to="/households" className="btn">
+              Hộ gia đình (Mock)
+            </Link>
+          )}
+          {hasAnyPermission([
+            'HOUSEHOLD_READ',
+            'HOUSEHOLD_WRITE',
+            'RESIDENT_CHANGE_WRITE',
+          ]) && (
+            <Link to="/residents" className="btn">
+              Cư dân &amp; Biến động (Mock)
+            </Link>
+          )}
+          {hasAnyPermission([
+            'FEE_CONFIG',
+            'PAYMENT_RECORD',
+            'PAYMENT_CANCEL',
+            'REPORT_VIEW',
+          ]) && (
+            <Link to="/fees" className="btn">
+              Khoản thu &amp; Chứng từ (Mock)
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="grid-cards">
@@ -27,24 +72,6 @@ export default function DashboardPage() {
             <div className="stat-value">{item.value}</div>
           </div>
         ))}
-      </div>
-
-      <div className="card">
-        <h3>Lối tắt kiểm tra bộ khung tuần 1</h3>
-        <div className="btn-row">
-          <Link to="/api-test" className="btn btn-primary">
-            Kiểm tra kết nối Backend &amp; MySQL
-          </Link>
-          <Link to="/households" className="btn">
-            Xem khung Hộ gia đình
-          </Link>
-          <Link to="/residents" className="btn">
-            Xem khung Cư dân &amp; Biến động cư trú
-          </Link>
-          <Link to="/fees" className="btn">
-            Xem khung Khoản thu &amp; Chứng từ
-          </Link>
-        </div>
       </div>
     </div>
   );
