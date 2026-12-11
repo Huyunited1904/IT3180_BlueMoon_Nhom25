@@ -1,4 +1,4 @@
--- Chạy sau 01 và 02, chỉ trên database kiểm thử.
+-- Chạy sau auth_audit → 01 → 03 → 02, chỉ trên database kiểm thử.
 -- Các thay đổi dữ liệu được ROLLBACK; procedure kiểm thử được xóa cuối script.
 USE bluemoon;
 SET NAMES utf8mb4;
@@ -43,8 +43,13 @@ CALL bm_test_reject('Lịch sử đã đóng chồng lấn', 'INSERT INTO lich_s
 CALL bm_test_reject('Xóa lịch sử cư trú', 'DELETE FROM lich_su_cu_tru WHERE id_lich_su=3',1644);
 CALL bm_test_reject('Tạm vắng ngày kết thúc sai', 'INSERT INTO dang_ky_tam_tru_tam_vang (id_cu_dan,loai_dang_ky,ngay_bat_dau,ngay_ket_thuc,nguoi_ghi_nhan_id,id_ho) VALUES (1,''TAM_VANG'',''2026-12-10'',''2026-12-01'',1,1)',3819);
 CALL bm_test_assert('Giữ hộ cũ và hộ mới cùng căn hộ', (SELECT COUNT(*)=2 FROM ho_gia_dinh WHERE id_can_ho=2));
+-- Lưu trạng thái trước khi thử chuyển đi trong tương lai.
+SAVEPOINT bm_future_move_out;
 UPDATE lich_su_cu_tru SET ngay_chuyen_di = CURRENT_DATE + INTERVAL 1 DAY WHERE id_lich_su=2;
 CALL bm_test_assert('Chuyển đi tương lai vẫn hiện hôm nay', (SELECT COUNT(*)=1 FROM v_cu_dan_hien_tai WHERE id_cu_dan=2));
+-- Khôi phục dữ liệu cho các ca kiểm thử tiếp theo.
+ROLLBACK TO SAVEPOINT bm_future_move_out;
+RELEASE SAVEPOINT bm_future_move_out;
 
 -- T: kiểm tra snapshot, phân loại, trùng khoản và bảo vệ dữ liệu.
 CALL bm_test_reject('Trùng khoản phải thu', 'INSERT INTO khoan_phai_thu (id_ho,id_khoan_thu,id_ky_thu,dien_tich_ap_dung,don_gia_ap_dung,so_tien_phai_thu,han_dong_ap_dung,nguoi_lap_id) VALUES (1,1,1,70,10000,700000,''2026-11-15'',1)',1062);

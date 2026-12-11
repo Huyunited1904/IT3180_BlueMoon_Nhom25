@@ -618,7 +618,7 @@ SELECT gd.*, CASE WHEN hg.id_huy_giao_dich IS NULL THEN 'CO_HIEU_LUC' ELSE 'DA_H
        hg.nguoi_huy_id, hg.thoi_diem_huy, hg.ly_do_huy
 FROM giao_dich_thu gd LEFT JOIN huy_giao_dich hg ON hg.id_giao_dich = gd.id_giao_dich;
 
--- Integration note:
--- nguoi_ghi_nhan_id / nguoi_lap_id / nguoi_thu_id / nguoi_huy_id are logical references only.
--- After Nhat Huy confirms the account table name and PK, add FKs to that table and make
--- actor columns NOT NULL where the agreed workflow requires an authenticated actor.
+-- Tích hợp tài khoản theo cách A.
+-- Các cột nguoi_ghi_nhan_id, nguoi_lap_id, nguoi_thu_id, nguoi_huy_id
+-- đã có FK thật đến users(id), bắt buộc NOT NULL.
+-- Chạy database/auth_audit.sql trước schema này.

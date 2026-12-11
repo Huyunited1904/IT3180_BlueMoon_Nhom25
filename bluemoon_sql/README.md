@@ -49,3 +49,5 @@ FK mồ côi, bảng lịch sử cũ và dữ liệu audit trước khi ALTER. C
 
 Test kế thừa các ca cũ và bổ sung quan hệ, audit, bảo vệ lịch sử, rollback, hộ bắt buộc và version.
 Xem mọi dòng PASS/FAIL trong kết quả, không kết luận thành công chỉ vì script chạy đến cuối.
+
+Bản sửa test dùng savepoint cho ca chuyển đi tương lai. Xem ../docs/testing/verification.md để biết kiểm tra đã thực hiện và phần còn chờ chạy MySQL.

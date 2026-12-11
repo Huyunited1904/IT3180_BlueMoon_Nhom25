@@ -20,3 +20,5 @@ Ngày ghi log là thời điểm sửa dữ liệu. Bảng chưa biểu diễn k
 
 dang_ky_tam_tru_tam_vang bổ sung version BIGINT UNSIGNED NOT NULL DEFAULT 0.
 id_ho và nguoi_ghi_nhan_id bắt buộc. Service phải thực hiện cập nhật có điều kiện version.
+
+ERD toàn bộ nằm tại database-erd.md. Từ điển dữ liệu nằm tại database-dictionary.md.
