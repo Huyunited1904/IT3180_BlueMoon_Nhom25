@@ -1,5 +1,5 @@
 -- BlueMoon - sample records for MVP flow
--- Chạy sau schema trên DB trống. ID tài khoản 1 chỉ là ID mẫu, chưa có FK.
+-- Chạy sau auth → 01 → 03 trên DB mới. Tài khoản admin ID 1 phải tồn tại.
 USE bluemoon;
 SET NAMES utf8mb4;
 START TRANSACTION;
@@ -22,10 +22,10 @@ VALUES
     (2, 'CD002', 'Tran Thi Binh', '1987-08-20', 'NU', '001087000002', '0901000003');
 
 INSERT INTO lich_su_cu_tru
-    (id_lich_su, id_cu_dan, id_ho, quan_he_voi_chu_ho, ngay_chuyen_den)
+    (id_lich_su, id_cu_dan, id_ho, quan_he_voi_chu_ho, ngay_chuyen_den, nguoi_ghi_nhan_id)
 VALUES
-    (1, 1, 1, 'CHU_HO', '2025-01-01'),
-    (2, 2, 1, 'VO_CHONG', '2025-01-01');
+    (1, 1, 1, 'CHU_HO', '2025-01-01', 1),
+    (2, 2, 1, 'VO_CHONG', '2025-01-01', 1);
 
 -- T: create a mandatory area-based collection item and November 2026 period.
 INSERT INTO khoan_thu
@@ -99,17 +99,17 @@ VALUES (2, 'HD002', 2, '0901000004', 'NGUNG_HOAT_DONG'),
 INSERT INTO cu_dan (id_cu_dan, ma_cu_dan, ho_ten, gioi_tinh)
 VALUES (3, 'CD003', 'Phạm Văn Cường', 'NAM'), (4, 'CD004', 'Lê Thị Dung', 'NU'),
        (5, 'CD005', 'Vũ Văn Minh', 'NAM'), (6, 'CD006', 'Nguyễn Thu Hà', 'NU');
-INSERT INTO lich_su_cu_tru (id_lich_su, id_cu_dan, id_ho, quan_he_voi_chu_ho, ngay_chuyen_den, ngay_chuyen_di, ly_do_chuyen_di)
-VALUES (3, 3, 2, 'CHU_HO', '2025-01-01', '2026-01-01', 'Chuyển đi'),
-       (4, 4, 3, 'CHU_HO', '2026-01-01', NULL, NULL),
-       (5, 5, 4, 'CHU_HO', '2026-01-01', NULL, NULL),
-       (6, 6, 4, 'CON', '2026-01-01', NULL, NULL);
-INSERT INTO dang_ky_tam_tru_tam_vang (id_cu_dan, id_ho, loai_dang_ky, ngay_bat_dau, ngay_ket_thuc, ly_do)
-VALUES (6, 4, 'TAM_VANG', '2026-11-01', '2026-11-10', 'Đi học'),
-       (4, 3, 'TAM_TRU', '2026-01-01', NULL, 'Đăng ký cư trú');
+INSERT INTO lich_su_cu_tru (id_lich_su, id_cu_dan, id_ho, quan_he_voi_chu_ho, ngay_chuyen_den, ngay_chuyen_di, ly_do_chuyen_di, nguoi_ghi_nhan_id)
+VALUES (3, 3, 2, 'CHU_HO', '2025-01-01', '2026-01-01', 'Chuyển đi', 1),
+       (4, 4, 3, 'CHU_HO', '2026-01-01', NULL, NULL, 1),
+       (5, 5, 4, 'CHU_HO', '2026-01-01', NULL, NULL, 1),
+       (6, 6, 4, 'CON', '2026-01-01', NULL, NULL, 1);
+INSERT INTO dang_ky_tam_tru_tam_vang (id_cu_dan, id_ho, loai_dang_ky, ngay_bat_dau, ngay_ket_thuc, ly_do, nguoi_ghi_nhan_id)
+VALUES (6, 4, 'TAM_VANG', '2026-11-01', '2026-11-10', 'Đi học', 1),
+       (4, 3, 'TAM_TRU', '2026-01-01', NULL, 'Đăng ký cư trú', 1);
 -- Hộ 3 không đóng góp tự nguyện; tạo khoản bắt buộc để kiểm tra thống kê riêng.
-INSERT INTO khoan_phai_thu (id_khoan_phai_thu, id_ho, id_khoan_thu, id_ky_thu, dien_tich_ap_dung, don_gia_ap_dung, so_tien_phai_thu, han_dong_ap_dung)
-VALUES (3, 3, 1, 1, 65.00, 10000.00, 650000.00, '2026-11-15');
+INSERT INTO khoan_phai_thu (id_khoan_phai_thu, id_ho, id_khoan_thu, id_ky_thu, dien_tich_ap_dung, don_gia_ap_dung, so_tien_phai_thu, han_dong_ap_dung, nguoi_lap_id)
+VALUES (3, 3, 1, 1, 65.00, 10000.00, 650000.00, '2026-11-15', 1);
 COMMIT;
 
 SELECT * FROM v_cu_dan_hien_tai ORDER BY id_ho, id_cu_dan;

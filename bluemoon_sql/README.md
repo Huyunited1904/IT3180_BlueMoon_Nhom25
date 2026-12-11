@@ -1,52 +1,51 @@
-# BlueMoon – Database H + T (v2)
+# Database BlueMoon theo cách A
 
-## 1. Đã có gì?
+Bộ tích hợp dành cho database mới, MySQL 8.0.16 trở lên. Dừng khi một script báo lỗi.
+Bộ này chưa bao gồm quy trình đổi chủ hộ có ngày hiệu lực hoặc migration cho DB cũ.
+Các script chưa được chạy trên MySQL trong môi trường soạn thảo.
 
-MySQL 8.0.16+ (InnoDB, utf8mb4). Giữ 10 bảng nghiệp vụ:
+Thứ tự chạy từ thư mục gốc repo
 
-- H: `can_ho`, `ho_gia_dinh`, `cu_dan`, `lich_su_cu_tru`, `dang_ky_tam_tru_tam_vang`.
-- T: `khoan_thu`, `ky_thu`, `khoan_phai_thu`, `giao_dich_thu`, `huy_giao_dich`.
+1. database/auth_audit.sql
+2. bluemoon_sql/01_bluemoon_schema.sql
+3. bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql
+4. bluemoon_sql/02_bluemoon_seed_mvp.sql
+5. bluemoon_sql/bluemoon_test.sql trên DB kiểm thử
 
-Đã bổ sung: giữ hộ cũ/cư dân cũ, tối đa một hộ hoạt động/căn hộ, kiểm tra khoảng cư trú chồng lấn, bảo vệ snapshot và kỳ đã sử dụng, chống thu vượt và yêu cầu thu trùng, giữ thông tin hủy. Phí bắt buộc và đóng góp tự nguyện được thống kê riêng.
+Auth giữ bốn tài khoản của bản Nhật Huy, gồm tài khoản bị khóa để kiểm thử.
+Admin được chèn ID 1 tường minh trên DB mới. Tránh chạy lại script auth trên DB đã có tài khoản vì seed cập nhật mật khẩu mẫu.
 
-## 2. Cách chạy
+Bốn cột actor nghiệp vụ trước đây cho NULL nay bắt buộc NOT NULL, cộng với actor hủy giao dịch đã bắt buộc.
+Các actor tham chiếu users(id), ON DELETE RESTRICT và ON UPDATE RESTRICT.
+US-07 bắt buộc hộ. Với TAM_TRU, id_ho là hộ tiếp nhận. Backend kiểm tra hộ cư trú của TAM_VANG.
+Cư dân chưa có hộ chính chỉ cần dòng cu_dan.
 
-| File | Nội dung |
-|---|---|
-| `database/01_bluemoon_schema.sql` | Tạo DB, bảng, khóa, CHECK, trigger, view. |
-| `database/02_bluemoon_seed_mvp.sql` | Dữ liệu mẫu và luồng đóng một phần, đóng đủ, hủy, đóng góp. |
-| `database/03_bluemoon_test.sql` | Test PASS/FAIL, rollback dữ liệu test; cuối file có kịch bản hai session. |
+Khi sửa quan hệ thông thường, backend mở transaction và khóa hộ, cư dân, kỳ cư trú theo thứ tự thống nhất.
+Trên cùng connection, gán @bluemoon_actor_id từ principal đã xác thực trước UPDATE.
+Trong finally, luôn SET @bluemoon_actor_id=NULL trước khi trả connection về pool.
+Biến session chỉ truyền ngữ cảnh, quyền truy cập phải được backend kiểm tra.
+Trigger ghi audit_logs và lich_su_doi_quan_he trong cùng transaction.
+Không ghi trùng audit tại service cho thao tác này.
+Tài khoản DB ứng dụng không được quyền DDL, DROP, TRUNCATE hoặc ghi trực tiếp vào bảng lịch sử.
+Trigger chặn UPDATE/DELETE lịch sử, quyền DB phải giới hạn cả INSERT trực tiếp.
 
-Mở và chạy lần lượt trong MySQL Workbench (Execute All), hoặc CMD tại thư mục gốc:
+US-07 cập nhật theo mẫu
 
-```bash
-mysql -u root -p --default-character-set=utf8mb4 < database/01_bluemoon_schema.sql
-mysql -u root -p --default-character-set=utf8mb4 < database/02_bluemoon_seed_mvp.sql
-mysql -u root -p --default-character-set=utf8mb4 < database/03_bluemoon_test.sql
-```
+UPDATE dang_ky_tam_tru_tam_vang
+SET ly_do = ?, version = version + 1
+WHERE id_dang_ky = ? AND version = ?;
 
-Dùng DB test **trống**, bật strict SQL mode; script không tự DROP dữ liệu cũ, không phải migration từ v1. Seed chỉ chạy một lần. Nếu có lỗi, dừng lại, rollback/reset DB test trước khi chạy lại. Kịch bản đồng thời có COMMIT nên chạy trên DB riêng rồi reset. ID tài khoản mẫu `1` chưa phải tài khoản thật.
+Backend kiểm tra số dòng ảnh hưởng. Không có dòng thì tra cứu để phân biệt hồ sơ không tồn tại và xung đột version.
+Cột version tự nó không ngăn cập nhật đồng thời nếu service bỏ điều kiện version.
+Ngày cư trú giữ DATE, ngày đi phải lớn hơn ngày đến.
 
-Kết quả seed mong đợi: khoản #1 đã thu 700.000, còn 0; khoản #2 sau hủy đã thu 0, còn 700.000; khoản #3 còn 650.000; đóng góp tự nguyện 100.000 đồng.
+Đổi chủ hộ vẫn bị chặn trong bản này. Cần thống nhất và triển khai mô hình kỳ chủ hộ có ngày hiệu lực,
+quy tắc chuyển quan hệ của các thành viên, khóa giao dịch và test trước khi mở chức năng này.
+Lịch sử đổi quan hệ hiện là lịch sử sửa dữ liệu, không phải bảng kỳ chủ hộ.
 
-## 3. Cần tích hợp với các phần khác
+Với DB đang có dữ liệu, giữ bản sao và dùng môi trường DB mới để thử bộ cài này.
+Không chạy 01 hoặc 03 mới trực tiếp lên DB cũ. Migration phải kiểm tra actor/hộ NULL,
+FK mồ côi, bảng lịch sử cũ và dữ liệu audit trước khi ALTER. Chưa kèm migration tự động.
 
-| Phần | Việc cần làm |
-|---|---|
-| Tài khoản (Nhật Huy) | Thống nhất tên bảng/PK `BIGINT UNSIGNED`, thêm FK cho `nguoi_ghi_nhan_id`, `nguoi_lap_id`, `nguoi_thu_id`, `nguoi_huy_id`. Người hủy bắt buộc ngay từ v2; các actor khác cần chốt NOT NULL và điền dữ liệu thật trước khi thêm FK. |
-| Nhật ký/phân quyền | Backend lấy actor từ tài khoản đăng nhập, kiểm tra quyền, ghi audit cùng transaction. Không nhận actor tùy ý từ frontend. |
-| Spring Boot/JPA | Map Entity theo schema; tiền dùng `BigDecimal`, ngày `LocalDate`, thời điểm `LocalDateTime`; trường generated và `so_tien_da_thu_noi_bo` chỉ đọc (`insertable=false, updatable=false`). Dùng `ddl-auto=validate` thay vì tự sửa schema. |
-| API/Frontend | Đối chiếu DTO, enum, ID, mã lỗi; gửi `request_id` ổn định khi retry ghi thu. Cùng ID + cùng payload trả giao dịch cũ; cùng ID + payload khác báo xung đột. |
-| Chứng từ/thống kê | Đọc `v_tong_hop_khoan_phai_thu`, `v_tong_hop_dong_gop_tu_nguyen`, `v_giao_dich_thu`, `v_cu_dan_hien_tai`; in lại không thêm giao dịch. |
-
-### Quy tắc Service cần tuân thủ
-
-- Tạo hộ và chủ hộ cùng transaction; khi chuyển đi/đổi chủ hộ, đóng khoảng cũ rồi thêm khoảng mới; kiểm tra đúng một chủ hộ cho hộ hoạt động vào các ngày hiệu lực liên quan. Khóa cư dân và hộ liên quan theo thứ tự ID cố định, đọc lịch sử mới nhất (locking read) trước khi ghi; không chỉ dựa vào trigger kiểm tra chồng lấn.
-- Thu/hủy bắt buộc: `@Transactional`, khóa khoản phải thu (`SELECT ... FOR UPDATE`) trước khi đọc/ghi; hủy bằng INSERT `huy_giao_dich`. Trigger cập nhật bộ đếm nội bộ cùng transaction; view đối chiếu tổng giao dịch hiệu lực. Không tự cập nhật bộ đếm từ Java. Dùng tài khoản DB ứng dụng có quyền tối thiểu (chỉ SELECT bộ đếm, UPDATE cột `ghi_chu` trên khoản phải thu nếu cần; không cấp UPDATE toàn bảng hoặc quyền DDL). Trigger chạy với quyền definer được quản trị cấp phù hợp. Không dùng INSERT IGNORE/REPLACE; retry transaction khi deadlock theo chính sách nhóm.
-- Lập phí: đọc dữ liệu hiện hành của căn hộ/hộ/kỳ, tính `ROUND(dien_tich * don_gia, 2)`, lưu snapshot; khóa/đọc cấu hình mới nhất trong transaction. Kiểm tra kỳ đang được phép thu, đối tượng được lập phí theo nghiệp vụ nhóm. Backend ánh xạ lỗi constraint/trigger thành thông báo tiếng Việt.
-
-## 4. Điểm nhóm cần chốt / kiểm thử
-
-- Giả định MVP: một hộ gắn cố định một căn hộ; nếu cả hộ chuyển căn hộ, đóng hồ sơ cũ và tạo hồ sơ mới. Khoảng cư trú `[ngày đến, ngày đi)`; đổi chủ hộ bằng đóng/mở khoảng, mỗi cư dân tối đa một mốc bắt đầu/ngày. Trạng thái hộ do Service cập nhật theo hiệu lực; đăng ký tạm trú/vắng có thể lưu hộ liên quan nếu có. Hộ đang hoạt động mới được lập phí. Hỗ trợ thêm phí cố định/hộ như v1.
-- Thay đổi schema v2 cần cập nhật ERD/data dictionary cũ: unique căn hộ hoạt động, `dang_ky_tam_tru_tam_vang.id_ho`, `giao_dich_thu.request_id`, `khoan_phai_thu.so_tien_da_thu_noi_bo`, đơn giá snapshot NOT NULL và người hủy NOT NULL. Nếu DB v1 có dữ liệu cần migration riêng.
-- Chưa có API docs và `mvp-flow.md` từ các branch nhóm để khớp DTO chính xác. Chưa chạy trên MySQL Server; test là kịch bản để chạy xác nhận, chưa có kết quả PASS thực tế. Cần chạy test, kiểm tra backup/restore và đo NFR-004 (500 hộ, 2.000 cư dân, 20.000 giao dịch, 5 người dùng) trước khi merge.
+Test kế thừa các ca cũ và bổ sung quan hệ, audit, bảo vệ lịch sử, rollback, hộ bắt buộc và version.
+Xem mọi dòng PASS/FAIL trong kết quả, không kết luận thành công chỉ vì script chạy đến cuối.

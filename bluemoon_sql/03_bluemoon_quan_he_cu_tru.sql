@@ -2,9 +2,13 @@
 USE bluemoon;
 SET NAMES utf8mb4;
 
-CREATE TABLE IF NOT EXISTS lich_su_doi_quan_he (
+CREATE TABLE lich_su_doi_quan_he (
     id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
     id_lich_su BIGINT UNSIGNED NOT NULL,
+    nguoi_thuc_hien_id BIGINT UNSIGNED NOT NULL,
+    audit_log_id BIGINT UNSIGNED NOT NULL,
+    FOREIGN KEY (nguoi_thuc_hien_id) REFERENCES users(id),
+    FOREIGN KEY (audit_log_id) REFERENCES audit_logs(id),
     quan_he_cu VARCHAR(20) NOT NULL,
     quan_he_moi VARCHAR(20) NOT NULL,
     doi_luc DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -44,9 +48,28 @@ END$$
 CREATE TRIGGER trg_doi_quan_he_au AFTER UPDATE ON lich_su_cu_tru
 FOR EACH ROW
 BEGIN
+    DECLARE v_username VARCHAR(50);
+    DECLARE v_audit_id BIGINT UNSIGNED;
     IF OLD.quan_he_voi_chu_ho <> NEW.quan_he_voi_chu_ho THEN
-        INSERT INTO lich_su_doi_quan_he(id_lich_su, quan_he_cu, quan_he_moi)
-        VALUES (NEW.id_lich_su, OLD.quan_he_voi_chu_ho, NEW.quan_he_voi_chu_ho);
+        SELECT username INTO v_username FROM users
+        WHERE id = @bluemoon_actor_id AND status = 'ACTIVE' FOR SHARE;
+        IF v_username IS NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cần actor đang hoạt động từ phiên đăng nhập.';
+        END IF;
+        INSERT INTO audit_logs(actor_user_id, actor_username, action, entity_type,
+                               entity_id, summary, details_json)
+        VALUES (@bluemoon_actor_id, v_username, 'UPDATE_RELATIONSHIP', 'RESIDENCE',
+                CAST(NEW.id_lich_su AS CHAR), 'Cập nhật quan hệ trong cùng hộ',
+                JSON_OBJECT('before', OLD.quan_he_voi_chu_ho, 'after', NEW.quan_he_voi_chu_ho));
+        SET v_audit_id = LAST_INSERT_ID();
+        INSERT INTO lich_su_doi_quan_he(id_lich_su, quan_he_cu, quan_he_moi, nguoi_thuc_hien_id, audit_log_id)
+        VALUES (NEW.id_lich_su, OLD.quan_he_voi_chu_ho, NEW.quan_he_voi_chu_ho, @bluemoon_actor_id, v_audit_id);
     END IF;
 END$$
+CREATE TRIGGER trg_quan_he_bu BEFORE UPDATE ON lich_su_doi_quan_he
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lịch sử quan hệ chỉ được thêm';
+$$
+CREATE TRIGGER trg_quan_he_bd BEFORE DELETE ON lich_su_doi_quan_he
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lịch sử quan hệ chỉ được thêm';
+$$
 DELIMITER ;

@@ -1,6 +1,6 @@
 -- BlueMoon H + T: schema v2, MySQL 8.0.16+; UTF-8
 -- Target: MySQL 8.0.16+ (CHECK constraints, generated columns)
--- Run on an empty MySQL instance/database. This script does not create the account/role/audit module.
+-- Chạy sau auth_audit.sql trên database mới.
 
 CREATE DATABASE IF NOT EXISTS bluemoon
   CHARACTER SET utf8mb4
@@ -74,7 +74,7 @@ CREATE TABLE lich_su_cu_tru (
     ngay_chuyen_den     DATE NOT NULL,
     ngay_chuyen_di      DATE NULL,
     ly_do_chuyen_di     VARCHAR(255) NULL,
-    nguoi_ghi_nhan_id   BIGINT UNSIGNED NULL COMMENT 'Logical reference to account table; add FK after integration with Nhat Huy',
+    nguoi_ghi_nhan_id   BIGINT UNSIGNED NOT NULL,
     tao_luc             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     id_cu_dan_dang_o BIGINT UNSIGNED
         GENERATED ALWAYS AS (CASE WHEN ngay_chuyen_di IS NULL THEN id_cu_dan ELSE NULL END) STORED,
@@ -95,19 +95,23 @@ CREATE TABLE lich_su_cu_tru (
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT chk_cu_tru_khoang_ngay
         CHECK (ngay_chuyen_di IS NULL OR ngay_chuyen_di > ngay_chuyen_den)
+,
+    CONSTRAINT fk_lich_su_cu_tru_actor FOREIGN KEY (nguoi_ghi_nhan_id)
+        REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB;
 
 CREATE TABLE dang_ky_tam_tru_tam_vang (
     id_dang_ky          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     id_cu_dan           BIGINT UNSIGNED NOT NULL,
-    id_ho               BIGINT UNSIGNED NULL COMMENT 'Ho tai thoi diem dang ky, neu co',
+    id_ho               BIGINT UNSIGNED NOT NULL COMMENT 'Ho tiep nhan tam tru hoac ho cu tru khi tam vang',
     loai_dang_ky        ENUM('TAM_TRU', 'TAM_VANG') NOT NULL,
     ngay_bat_dau        DATE NOT NULL,
     ngay_ket_thuc       DATE NULL,
     dia_chi_lien_quan   VARCHAR(255) NULL,
     ly_do               VARCHAR(255) NULL,
-    nguoi_ghi_nhan_id   BIGINT UNSIGNED NULL COMMENT 'Logical reference to account table; add FK after integration with Nhat Huy',
+    nguoi_ghi_nhan_id   BIGINT UNSIGNED NOT NULL,
     tao_luc             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    version BIGINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (id_dang_ky),
     KEY idx_tam_tru_vang_cu_dan_ngay (id_cu_dan, ngay_bat_dau, ngay_ket_thuc),
     CONSTRAINT fk_tam_tru_vang_ho FOREIGN KEY (id_ho) REFERENCES ho_gia_dinh (id_ho)
@@ -117,6 +121,9 @@ CREATE TABLE dang_ky_tam_tru_tam_vang (
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT chk_tam_tru_vang_khoang_ngay
         CHECK (ngay_ket_thuc IS NULL OR ngay_ket_thuc >= ngay_bat_dau)
+,
+    CONSTRAINT fk_dang_ky_tam_tru_tam_vang_actor FOREIGN KEY (nguoi_ghi_nhan_id)
+        REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB;
 
 -- ============================================================
@@ -179,7 +186,7 @@ CREATE TABLE khoan_phai_thu (
         COMMENT 'Bo dem noi bo do trigger cap nhat; cam ghi truc tiep tu ung dung',
     han_dong_ap_dung    DATE NOT NULL COMMENT 'Snapshot of due date at receivable creation',
     ghi_chu             VARCHAR(255) NULL,
-    nguoi_lap_id        BIGINT UNSIGNED NULL COMMENT 'Logical reference to account table; add FK after integration with Nhat Huy',
+    nguoi_lap_id        BIGINT UNSIGNED NOT NULL,
     tao_luc             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_khoan_phai_thu),
     CONSTRAINT uq_khoan_phai_thu_theo_ho_khoan_ky UNIQUE (id_ho, id_khoan_thu, id_ky_thu),
@@ -196,6 +203,9 @@ CREATE TABLE khoan_phai_thu (
     CONSTRAINT chk_kpt_da_thu CHECK (so_tien_da_thu_noi_bo BETWEEN 0 AND so_tien_phai_thu),
     CONSTRAINT chk_kpt_dien_tich CHECK (dien_tich_ap_dung IS NULL OR dien_tich_ap_dung > 0),
     CONSTRAINT chk_kpt_don_gia CHECK (don_gia_ap_dung IS NULL OR don_gia_ap_dung > 0)
+,
+    CONSTRAINT fk_khoan_phai_thu_actor FOREIGN KEY (nguoi_lap_id)
+        REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB;
 
 -- One row per payment/deposit. For BAT_BUOC, id_khoan_phai_thu is required.
@@ -214,7 +224,7 @@ CREATE TABLE giao_dich_thu (
     request_id         VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL
         COMMENT 'Khoa idempotency on dinh cho moi yeu cau ghi thu',
     ghi_chu            VARCHAR(255) NULL,
-    nguoi_thu_id       BIGINT UNSIGNED NULL COMMENT 'Logical reference to account table; add FK after integration with Nhat Huy',
+    nguoi_thu_id       BIGINT UNSIGNED NOT NULL,
     tao_luc            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_giao_dich),
     CONSTRAINT uq_giao_dich_ma UNIQUE (ma_giao_dich),
@@ -237,6 +247,9 @@ CREATE TABLE giao_dich_thu (
         REFERENCES khoan_phai_thu (id_khoan_phai_thu, id_ho, id_khoan_thu, id_ky_thu)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT chk_gd_so_tien CHECK (so_tien > 0)
+,
+    CONSTRAINT fk_giao_dich_thu_actor FOREIGN KEY (nguoi_thu_id)
+        REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB;
 
 -- A cancellation is an additional immutable record, not a delete/update of the original payment.
@@ -244,7 +257,7 @@ CREATE TABLE giao_dich_thu (
 CREATE TABLE huy_giao_dich (
     id_huy_giao_dich   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     id_giao_dich       BIGINT UNSIGNED NOT NULL,
-    nguoi_huy_id       BIGINT UNSIGNED NOT NULL COMMENT 'Logical reference to account table; add FK after integration with Nhat Huy',
+    nguoi_huy_id       BIGINT UNSIGNED NOT NULL,
     thoi_diem_huy      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ly_do_huy          VARCHAR(500) NOT NULL,
     PRIMARY KEY (id_huy_giao_dich),
@@ -254,6 +267,9 @@ CREATE TABLE huy_giao_dich (
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT chk_huy_nguoi CHECK (nguoi_huy_id > 0),
     CONSTRAINT chk_huy_ly_do CHECK (CHAR_LENGTH(TRIM(ly_do_huy)) > 0)
+,
+    CONSTRAINT fk_huy_giao_dich_actor FOREIGN KEY (nguoi_huy_id)
+        REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB;
 
 -- Enforce that the presence/absence of a receivable matches the collection-item type.
