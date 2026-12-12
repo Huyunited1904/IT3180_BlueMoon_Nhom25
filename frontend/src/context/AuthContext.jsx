@@ -168,8 +168,16 @@ export function AuthProvider({ children }) {
 
     try {
       await logoutApi();
-    } finally {
       setUser(null);
+    } catch (err) {
+      if (err?.status === 401) {
+        // Phiên trên backend đã hết hiệu lực trước đó.
+        setUser(null);
+        return;
+      }
+      // Giữ nguyên trạng thái đăng nhập nếu API đăng xuất thất bại để tránh
+      // giao diện báo đã thoát trong khi session server vẫn còn hiệu lực.
+      throw err;
     }
   }, []);
 

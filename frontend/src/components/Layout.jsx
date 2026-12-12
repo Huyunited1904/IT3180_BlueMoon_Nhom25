@@ -56,6 +56,7 @@ export default function Layout() {
   } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   const title = PAGE_TITLES[location.pathname] || 'Hệ thống BlueMoon';
 
@@ -69,9 +70,15 @@ export default function Layout() {
 
   async function handleLogout() {
     setLoggingOut(true);
+    setLogoutError('');
     try {
       await logout();
       navigate('/login', { replace: true });
+    } catch (err) {
+      setLogoutError(
+        err?.message ||
+          'Đăng xuất không thành công. Phiên trên máy chủ có thể vẫn còn hiệu lực — vui lòng thử lại.'
+      );
     } finally {
       setLoggingOut(false);
     }
@@ -177,6 +184,31 @@ export default function Layout() {
         </header>
 
         <main className="content">
+          {logoutError && (
+            <div className="alert alert-danger no-print" role="alert">
+              <div style={{ marginBottom: 8 }}>
+                <strong>Đăng xuất không thành công:</strong> {logoutError}
+              </div>
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                >
+                  {loggingOut ? 'Đang thử lại...' : 'Thử đăng xuất lại'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setLogoutError('')}
+                  disabled={loggingOut}
+                >
+                  Đóng thông báo
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

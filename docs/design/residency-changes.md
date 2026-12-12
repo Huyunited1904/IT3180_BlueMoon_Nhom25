@@ -23,8 +23,9 @@ Nhóm thống nhất dùng **một mô hình CSDL duy nhất** theo `bluemoon_sq
 ### Trạng thái đồng bộ schema phía DB (`feature/database` commit `b3e310a`)
 - `dang_ky_tam_tru_tam_vang.id_ho`: **đã chuyển sang `NOT NULL`** khớp hợp đồng `api-temporary-residences.md`.
 - `dang_ky_tam_tru_tam_vang.version`: **đã bổ sung `BIGINT UNSIGNED NOT NULL DEFAULT 0`** để chống cập nhật đè (`409 CONCURRENT_MODIFICATION`).
-- Khóa ngoại tới `users(id)` và `audit_logs(id)`: **đã tích hợp xong** giữa `database/auth_audit.sql` và `bluemoon_sql/01_bluemoon_schema.sql` (chạy `auth_audit.sql` trước rồi chạy `01_bluemoon_schema.sql` → `02_bluemoon_seed_mvp.sql` → `03_bluemoon_quan_he_cu_tru.sql`).
+- Khóa ngoại tới `users(id)` và `audit_logs(id)`: **đã tích hợp xong** giữa `database/auth_audit.sql` và `bluemoon_sql/01_bluemoon_schema.sql` (thứ tự chạy SQL chuẩn: `database/auth_audit.sql` → `bluemoon_sql/01_bluemoon_schema.sql` → `bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql` → `bluemoon_sql/02_bluemoon_seed_mvp.sql`).
 - Dữ liệu mẫu dùng chung theo `bluemoon_sql/02_bluemoon_seed_mvp.sql` (`HD001..HD004`, `CD001..`), bỏ các ID giả định cũ (`101`, `501`, `502`, `503`).
+- **Lưu ý đối chiếu nguồn người/thời điểm ghi nhận cho sự kiện `MOVE_OUT` (chờ chốt cùng Hưng & Thăng):** Trong `lich_su_cu_tru`, hai cột `nguoi_ghi_nhan_id` và `tao_luc` là người và thời điểm tạo lượt cư trú (chuyển đến), có thể khác với người và thời điểm ghi nhận chuyển đi. Do đó view tham khảo trong `database/residency_changes.sql` để `NULL` cho `created_by`/`created_at` của nhánh `MOVE_OUT` thay vì tái sử dụng cột của lượt chuyển đến; backend cần lấy từ cột chuyển đi riêng (nếu bổ sung) hoặc truy vết từ `audit_logs` sau khi chốt với Hưng/Thăng.
 
 ---
 

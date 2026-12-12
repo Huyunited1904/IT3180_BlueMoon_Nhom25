@@ -6,13 +6,14 @@
 -- [QUAN TRỌNG — KHÔNG CHẠY TẠO BẢNG TRÙNG]
 -- Theo thống nhất chung của nhóm, toàn bộ cấu trúc bảng hộ gia đình, cư dân,
 -- lịch sử chuyển đến/chuyển đi và đăng ký tạm trú/tạm vắng sử dụng script chính
--- tại nhánh `feature/database`:
---   - bluemoon_sql/01_bluemoon_schema.sql
+-- tại nhánh `feature/database` (thứ tự chạy: auth_audit -> 01 -> 03 -> 02):
+--   1. database/auth_audit.sql
+--   2. bluemoon_sql/01_bluemoon_schema.sql
 --       + lich_su_cu_tru
 --       + dang_ky_tam_tru_tam_vang
---   - bluemoon_sql/02_bluemoon_seed_mvp.sql
---   - bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql
+--   3. bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql
 --       + lich_su_doi_quan_he
+--   4. bluemoon_sql/02_bluemoon_seed_mvp.sql
 --
 -- Hai bảng đề xuất tuần 1 (`residence_changes`, `temporary_residences`) và bộ ID
 -- giả định cũ (101, 501, 502, 503) ĐÃ ĐƯỢC LOẠI BỎ để tránh duy trì song song hai
@@ -37,6 +38,11 @@ SELECT
     ls.tao_luc AS created_at
 FROM lich_su_cu_tru ls
 UNION ALL
+-- LƯU Ý ĐỐI CHIẾU HƯNG/THĂNG:
+-- Trong lich_su_cu_tru, nguoi_ghi_nhan_id và tao_luc là thông tin của thao tác
+-- tạo lượt cư trú (chuyển đến), KHÔNG phải người/thời điểm ghi nhận chuyển đi.
+-- Không tái sử dụng 2 cột đó cho MOVE_OUT; tạm để NULL cho tới khi chốt nguồn
+-- chính thức (cột chuyển đi riêng hoặc truy vết từ audit_logs).
 SELECT
     ls.id_lich_su AS event_id,
     'MOVE_OUT' AS event_type,
@@ -45,8 +51,8 @@ SELECT
     ls.ngay_chuyen_di AS effective_date,
     CAST(NULL AS DATE) AS end_date,
     ls.ly_do_chuyen_di AS description,
-    ls.nguoi_ghi_nhan_id AS created_by,
-    ls.tao_luc AS created_at
+    CAST(NULL AS UNSIGNED) AS created_by,
+    CAST(NULL AS DATETIME) AS created_at
 FROM lich_su_cu_tru ls
 WHERE ls.ngay_chuyen_di IS NOT NULL
 UNION ALL

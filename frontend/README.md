@@ -93,6 +93,6 @@ npm run dev
 
 ## 7. Các điểm còn chờ phía Backend để tích hợp tiếp (Mục 5)
 
-- CSDL đã tích hợp xong giữa `feature/database` (`b3e310a`) và `feature/auth-and-audit` (`36eeada`) — chạy theo thứ tự: `database/auth_audit.sql` → `bluemoon_sql/01_bluemoon_schema.sql` → `02_bluemoon_seed_mvp.sql` → `03_bluemoon_quan_he_cu_tru.sql`.
+- CSDL đã tích hợp xong giữa `feature/database` (`b3e310a`) và `feature/auth-and-audit` (`36eeada`) — chạy theo đúng thứ tự: `database/auth_audit.sql` → `bluemoon_sql/01_bluemoon_schema.sql` → `bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql` → `bluemoon_sql/02_bluemoon_seed_mvp.sql`.
 - Các module nghiệp vụ trên backend (Hộ gia đình, Cư dân, Chuyển đến/Chuyển đi, Tạm trú/Tạm vắng, Đóng góp tự nguyện, Thông báo & Biên nhận) hiện đã có hợp đồng thiết kế đầy đủ trên nhánh `docs/api`, đang chờ triển khai controller/service phía Spring Boot để nối thay dữ liệu mock theo đúng thứ tự tích hợp.
 - Quy tắc chuyển đi cùng ngày trong `docs/design/api-residence-movements.md` đang chờ Quang Huy cập nhật bản cuối.

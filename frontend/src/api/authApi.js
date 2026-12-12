@@ -24,17 +24,16 @@ export async function loginApi({ username, password }, { signal } = {}) {
 }
 
 export async function logoutApi({ signal } = {}) {
-  try {
-    const response = await apiRequest('/api/auth/logout', {
-      method: 'POST',
-      signal,
-      skipAuthEvent: true,
-    });
-    return response;
-  } finally {
-    clearCsrfToken();
-    await fetchCsrfToken({ signal, force: true }).catch(() => {});
-  }
+  const response = await apiRequest('/api/auth/logout', {
+    method: 'POST',
+    signal,
+    skipAuthEvent: true,
+  });
+
+  // Chỉ xóa và làm mới CSRF token khi đăng xuất thành công trên backend.
+  clearCsrfToken();
+  await fetchCsrfToken({ signal, force: true }).catch(() => {});
+  return response;
 }
 
 export function fetchCurrentUserApi({ signal } = {}) {

@@ -190,6 +190,8 @@ export async function apiRequest(path, options = {}) {
   );
 
   let response;
+  let data;
+  let durationMs;
   const startedAt = performance.now();
   try {
     response = await fetch(url, {
@@ -203,8 +205,24 @@ export async function apiRequest(path, options = {}) {
       credentials: 'include',
       signal,
     });
+
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const rawText = await response.text();
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = null;
+        }
+      } else {
+        data = null;
+      }
+    } else {
+      data = await response.text();
+    }
+    durationMs = Math.round(performance.now() - startedAt);
   } catch (err) {
-    cleanup();
     if (wasTimedOut()) {
       throw new ApiError({
         status: 0,
@@ -234,12 +252,6 @@ export async function apiRequest(path, options = {}) {
   } finally {
     cleanup();
   }
-
-  const durationMs = Math.round(performance.now() - startedAt);
-  const contentType = response.headers.get('content-type') || '';
-  const data = contentType.includes('application/json')
-    ? await response.json().catch(() => null)
-    : await response.text().catch(() => null);
 
   if (!response.ok) {
     const code = data?.code || `HTTP_${response.status}`;

@@ -1,5 +1,7 @@
 # Báo cáo đầu ra tuần 1 (09–15/11/2026) — Nguyễn Trần Tuấn Kiệt
 
+> **Ghi chú tài liệu lịch sử:** Đây là báo cáo lưu lại trạng thái kết thúc **Tuần 1**. Một số nội dung (như thiết kế 2 bảng SQL độc lập ở tuần 1, trạng thái chưa nối Auth thật) đã được cập nhật và thay thế ở các đợt làm việc sau. Để xem trạng thái mã nguồn, tài liệu thiết kế và kết quả kiểm thử mới nhất, vui lòng xem tại [docs/design/residency-changes.md](../design/residency-changes.md), [docs/design/ui-and-documents.md](../design/ui-and-documents.md) và [frontend/README.md](../../frontend/README.md).
+
 - **Thành viên:** Nguyễn Trần Tuấn Kiệt (MSSV: 202416257)
 - **Nhiệm vụ tuần 1:** Giao diện React và thiết kế biến động cư trú
 - **Nhánh làm việc:** `feature/frontend-and-residency-design`
