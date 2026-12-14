@@ -59,7 +59,7 @@ export default function DashboardPage() {
             'REPORT_VIEW',
           ]) && (
             <Link to="/fees" className="btn">
-              Khoản thu &amp; Chứng từ (Mock)
+              Khoản thu &amp; Kỳ thu (API thật)
             </Link>
           )}
         </div>

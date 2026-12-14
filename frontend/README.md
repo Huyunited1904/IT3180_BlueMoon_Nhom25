@@ -68,7 +68,8 @@ npm run dev
 | Trang chính tổng quan (US-16) | `/dashboard` | **Mock Data** | Chờ backend triển khai API thống kê |
 | Hộ gia đình (US-04, US-15) | `/households` | **Mock Data** | Đã khớp seed `02_bluemoon_seed_mvp.sql` & hiển thị diện tích 2 chữ số thập phân; chờ backend triển khai API |
 | Cư dân & Biến động cư trú (US-05..07, US-15) | `/residents` | **Mock Data** | Đã khớp rule `—` vs `Chưa xác định`, `householdId` bắt buộc, `reason` ≤ 255 ký tự; chờ backend triển khai API |
-| Khoản thu & Chứng từ (US-08..14) | `/fees` | **Mock Data (có nhãn BẢN MẪU)** | Đã khớp `api-documents.md` (người thu, chữ ký, tiền bằng chữ, nhãn BẢN MẪU cả khi in); chờ backend triển khai API |
+| Khoản thu & Kỳ thu (US-08) | `/fees` (Tab Khoản thu, Kỳ thu) | **API thật** (`GET/POST /api/fees`, `GET/POST /api/fees/{feeId}/periods`) | Tạo mới chỉ hiện khi có quyền `FEE_CONFIG`; chọn khoản thu từ danh sách phân trang, khoản tự nguyện gửi `unitPrice=null`, `unit=null` |
+| Mẫu chứng từ (US-12, US-13) | `/fees` (Tab Mẫu chứng từ) | **Mock Data (có nhãn BẢN MẪU)** | Đã khớp `api-documents.md` (người thu, chữ ký, tiền bằng chữ, nhãn BẢN MẪU cả khi in); chờ backend triển khai API chứng từ |
 
 ## 6. Kết quả kiểm thử nối thật (React + Spring Boot `feature/auth-and-audit` + MySQL 8.0)
 
@@ -90,6 +91,22 @@ npm run dev
 | `TC-10` | Đăng xuất thật (`POST /api/auth/logout`) & kiểm tra lại phiên | `logout HTTP 200`, gọi lại `/api/users/me` trả `HTTP 401` | **ĐẠT** |
 | `TC-11` | Đăng nhập `admin` & truy cập `GET /api/audit-logs` | `login HTTP 200`, `/api/audit-logs HTTP 200` | **ĐẠT** |
 | `TC-12` | Đăng nhập `thuphi01` (`FEE_COLLECTOR`) & tách quyền đọc/ghi | Có `HOUSEHOLD_READ`, `PAYMENT_RECORD`, không có `RESIDENT_CHANGE_WRITE` | **ĐẠT** |
+
+- **Kết quả kiểm thử API Khoản thu & Kỳ thu thật trên `feature/fee-queries` (`0db5930` — gồm `feature/receivables`, 11/11 ĐẠT):**
+
+| Mã | Kịch bản kiểm thử | Kết quả thực tế | Trạng thái |
+|---|---|---|---|
+| `FEE-01` | `GET /api/fees` (phân trang) | `HTTP 200`, trả danh sách khoản thu mẫu (`KT-KH`, `KT-QL`) | **ĐẠT** |
+| `FEE-02` | `GET /api/fees/{feeId}/periods` | `HTTP 200`, trả danh sách kỳ thu của khoản đang chọn | **ĐẠT** |
+| `FEE-03` | `POST /api/fees` tạo khoản bắt buộc (`FIXED_PER_HOUSEHOLD`) | `HTTP 201`, tạo thành công `PHI-VS-TEST` | **ĐẠT** |
+| `FEE-04` | `POST /api/fees` trùng mã | `HTTP 409`, `code=FEE_CODE_ALREADY_EXISTS`, có `fieldErrors.code` | **ĐẠT** |
+| `FEE-05` | `POST /api/fees` tạo khoản tự nguyện (`ACTUAL_AMOUNT`) | `HTTP 201`, tạo thành công `QUY-TN-TEST` | **ĐẠT** |
+| `FEE-06` | `POST /api/fees/{feeId}/periods` tạo kỳ bắt buộc có đơn giá | `HTTP 201`, `code=2027-01`, `unitPrice=50000`, `status=OPEN` | **ĐẠT** |
+| `FEE-07` | `POST /api/fees/{feeId}/periods` tạo đợt tự nguyện (`unitPrice=null`, `unit=null`) | `HTTP 201`, `code=DOT-2027-TN`, `unitPrice=null`, `unit=null` | **ĐẠT** |
+| `FEE-08` | `POST` đợt tự nguyện có đơn giá | `HTTP 400`, `fieldErrors` chỉ rõ `unitPrice` & `unit` | **ĐẠT** |
+| `FEE-09` | `POST` trùng mã kỳ trong cùng khoản thu | `HTTP 409`, `code=PERIOD_CODE_ALREADY_EXISTS` | **ĐẠT** |
+| `FEE-10` | Phân quyền `qlcudan01` gọi `GET` & `POST /api/fees` | `HTTP 403 FORBIDDEN` cho cả `GET` và `POST` | **ĐẠT** |
+| `FEE-11` | Kỳ mới tạo hiển thị ngay qua `GET /api/fees/{feeId}/periods` | `HTTP 200`, tìm thấy `2027-01` ngay lập tức | **ĐẠT** |
 
 ## 7. Các điểm còn chờ phía Backend để tích hợp tiếp (Mục 5)
 
