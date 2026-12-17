@@ -59,4 +59,33 @@ public interface ResidenceHistoryRepository extends JpaRepository<ResidenceHisto
         @Param("moveInDate") LocalDate moveInDate,
         @Param("moveOutDate") LocalDate moveOutDate
     );
+
+    @Query("""
+        SELECT COUNT(r) > 0
+        FROM ResidenceHistory r
+        WHERE r.residentId = :residentId
+          AND r.householdId = :householdId
+          AND r.moveInDate <= :startDate
+          AND r.moveOutDate IS NULL
+        """)
+    boolean existsOpenResidencePeriodForAbsence(
+        @Param("residentId") Long residentId,
+        @Param("householdId") Long householdId,
+        @Param("startDate") LocalDate startDate
+    );
+
+    @Query("""
+        SELECT COUNT(r) > 0
+        FROM ResidenceHistory r
+        WHERE r.residentId = :residentId
+          AND r.householdId = :householdId
+          AND r.moveInDate <= :startDate
+          AND (r.moveOutDate IS NULL OR :endDate < r.moveOutDate)
+        """)
+    boolean existsCoveringResidencePeriodForClosedAbsence(
+        @Param("residentId") Long residentId,
+        @Param("householdId") Long householdId,
+        @Param("startDate") LocalDate startDate,
+        @Param("endDate") LocalDate endDate
+    );
 }

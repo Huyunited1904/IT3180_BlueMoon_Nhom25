@@ -80,8 +80,9 @@ curl -i -b /tmp/bm.cookies http://localhost:8080/api/audit-logs
   - `POST /api/users` (phân quyền `USER_MANAGE`), `PUT /api/users/me/password` (thu hồi các phiên khác, giữ phiên hiện tại)
   - `GET /api/audit-logs` (chỉ đọc, phân quyền `AUDIT_LOG_VIEW`) và `AuditLogService` dùng chung trong cùng transaction
   - `POST /api/residents/{residentId}/move-ins` và `POST /api/residents/{residentId}/move-outs` (US-06, phân quyền `RESIDENT_CHANGE_WRITE`, khóa `PESSIMISTIC_WRITE` và ghi audit trong cùng transaction; xem chi tiết tại `docs/residency/residence-movements-handover.md`)
+  - `POST /api/temporary-residences`, `GET /api/temporary-residences`, `GET /api/temporary-residences/{registrationId}`, `PUT /api/temporary-residences/{registrationId}` (US-07, phân quyền `HOUSEHOLD_READ` / `RESIDENT_CHANGE_WRITE`, khóa đồng thời + kiểm soát `version` nguyên tử và ghi audit `before`/`after`; xem chi tiết tại `docs/residency/temporary-residences-handover.md`)
   - Bảo vệ CSRF (`403 CSRF_INVALID`), chuẩn lỗi JSON tiếng Việt `{ code, message, fieldErrors }`, CORS cho `localhost:5173`, `localhost:4173`, `localhost:3000`
-  - Bộ test tích hợp `AuthAndAuditIntegrationTest` (chạy bằng `./mvnw test`)
+  - Bộ test tích hợp `AuthAndAuditIntegrationTest`, `ResidenceMovementIntegrationTest`, `TemporaryResidenceIntegrationTest` (chạy bằng `./mvnw test`)
 - **Chưa triển khai / chờ tích hợp nhánh:**
   - Phần nối 5 khóa ngoại (`FOREIGN KEY`) từ các bảng H+T sang `users(id)` và `audit_logs(id)` đã được ghép theo Cách A trên nhánh `feature/database` (cần gộp chung với nhánh `feature/auth-and-audit` khi tích hợp MVP).
   - Các module nghiệp vụ hộ gia đình, cư dân, biến động cư trú, khoản thu, thu tiền, chứng từ và thống kê (do các thành viên khác phụ trách).
