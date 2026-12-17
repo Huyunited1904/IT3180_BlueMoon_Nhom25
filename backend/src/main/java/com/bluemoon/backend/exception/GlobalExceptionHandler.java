@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -40,6 +41,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
         return ResponseEntity.badRequest()
             .body(ApiErrorResponse.of("VALIDATION_ERROR", "Dữ liệu yêu cầu không đúng định dạng JSON."));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String field = ex.getName() != null ? ex.getName() : "thamSo";
+        return ResponseEntity.badRequest()
+            .body(ApiErrorResponse.of(
+                "VALIDATION_ERROR",
+                "Tham số yêu cầu không đúng định dạng.",
+                Map.of(field, "Giá trị không hợp lệ.")
+            ));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

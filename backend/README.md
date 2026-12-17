@@ -79,6 +79,7 @@ curl -i -b /tmp/bm.cookies http://localhost:8080/api/audit-logs
   - `GET /api/auth/csrf`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/users/me`
   - `POST /api/users` (phân quyền `USER_MANAGE`), `PUT /api/users/me/password` (thu hồi các phiên khác, giữ phiên hiện tại)
   - `GET /api/audit-logs` (chỉ đọc, phân quyền `AUDIT_LOG_VIEW`) và `AuditLogService` dùng chung trong cùng transaction
+  - `POST /api/residents/{residentId}/move-ins` và `POST /api/residents/{residentId}/move-outs` (US-06, phân quyền `RESIDENT_CHANGE_WRITE`, khóa `PESSIMISTIC_WRITE` và ghi audit trong cùng transaction; xem chi tiết tại `docs/residency/residence-movements-handover.md`)
   - Bảo vệ CSRF (`403 CSRF_INVALID`), chuẩn lỗi JSON tiếng Việt `{ code, message, fieldErrors }`, CORS cho `localhost:5173`, `localhost:4173`, `localhost:3000`
   - Bộ test tích hợp `AuthAndAuditIntegrationTest` (chạy bằng `./mvnw test`)
 - **Chưa triển khai / chờ tích hợp nhánh:**
