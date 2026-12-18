@@ -144,7 +144,7 @@ public class ResidenceMovementService {
         details.put("residentId", resident.getId());
         details.put("residentCode", resident.getResidentCode());
         details.put("householdId", household.getId());
-        details.put("householdCode", household.getHouseholdCode());
+        details.put("householdCode", household.getCode());
         details.put("effectiveDate", effectiveDate.toString());
         details.put("relationshipToHead", relationship.name());
         if (normalizedNote != null) {
@@ -155,7 +155,7 @@ public class ResidenceMovementService {
             "MOVE_IN",
             "RESIDENCE",
             String.valueOf(saved.getId()),
-            "Ghi nhận cư dân " + resident.getResidentCode() + " chuyển đến hộ " + household.getHouseholdCode(),
+            "Ghi nhận cư dân " + resident.getResidentCode() + " chuyển đến hộ " + household.getCode(),
             details
         );
 
@@ -270,7 +270,7 @@ public class ResidenceMovementService {
         details.put("residentId", resident.getId());
         details.put("residentCode", resident.getResidentCode());
         details.put("householdId", household.getId());
-        details.put("householdCode", household.getHouseholdCode());
+        details.put("householdCode", household.getCode());
         details.put("moveInDate", saved.getMoveInDate().toString());
         details.put("effectiveDate", effectiveDate.toString());
         if (normalizedNote != null) {
@@ -281,7 +281,7 @@ public class ResidenceMovementService {
             "MOVE_OUT",
             "RESIDENCE",
             String.valueOf(saved.getId()),
-            "Ghi nhận cư dân " + resident.getResidentCode() + " chuyển khỏi hộ " + household.getHouseholdCode(),
+            "Ghi nhận cư dân " + resident.getResidentCode() + " chuyển khỏi hộ " + household.getCode(),
             normalizedNote,
             details
         );
