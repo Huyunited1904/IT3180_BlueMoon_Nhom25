@@ -1,0 +1,372 @@
+{
+  "info": {
+    "name": "BlueMoon | MySQL test seed only",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "username",
+      "value": "admin"
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "csrf",
+      "value": ""
+    },
+    {
+      "key": "firstKey",
+      "value": ""
+    },
+    {
+      "key": "secondKey",
+      "value": ""
+    },
+    {
+      "key": "txId",
+      "value": ""
+    },
+    {
+      "key": "rid",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 CSRF trước đăng nhập",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/auth/csrf",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function(){pm.response.to.have.status(200)});",
+              "pm.collectionVariables.set(\"csrf\",pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Đăng nhập",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/auth/login",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"{{username}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function(){pm.response.to.have.status(200)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 CSRF sau đăng nhập",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/auth/csrf",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function(){pm.response.to.have.status(200)});",
+              "pm.collectionVariables.set(\"csrf\",pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Lập khoản thu hộ 4 trên seed mới",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/receivables",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"householdId\":4,\"feeId\":1,\"periodId\":2}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function(){pm.response.to.have.status(201)});",
+              "if(pm.response.code===201){",
+              "pm.collectionVariables.set(\"rid\",pm.response.json().id);",
+              "for(const key of [\"firstKey\",\"secondKey\"]) pm.collectionVariables.set(key,pm.variables.replaceIn(\"{{$guid}}\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Thu một phần",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/transactions",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"receivableId\":{{rid}},\"amount\":300000,\"paymentMethod\":\"CASH\",\"requestId\":\"{{firstKey}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function(){pm.response.to.have.status(201)});",
+              "pm.collectionVariables.set(\"txId\",pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Gửi lại",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/transactions",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"receivableId\":{{rid}},\"amount\":300000,\"paymentMethod\":\"CASH\",\"requestId\":\"{{firstKey}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function(){pm.response.to.have.status(200)});",
+              "pm.test(\"Cùng ID\",()=>pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get(\"txId\"))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Đổi số tiền cùng khóa",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/transactions",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"receivableId\":{{rid}},\"amount\":301000,\"paymentMethod\":\"CASH\",\"requestId\":\"{{firstKey}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function(){pm.response.to.have.status(409)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Vượt số còn thiếu",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/transactions",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"receivableId\":{{rid}},\"amount\":500001,\"paymentMethod\":\"CASH\",\"requestId\":\"{{$guid}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function(){pm.response.to.have.status(409)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Còn 500.000",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/receivables/{{rid}}/notice",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function(){pm.response.to.have.status(200)});",
+              "pm.test(\"Số dư\",()=>pm.expect(pm.response.json().remainingAmount).to.eql(500000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Thu đủ",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/transactions",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"receivableId\":{{rid}},\"amount\":500000,\"paymentMethod\":\"CASH\",\"requestId\":\"{{secondKey}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function(){pm.response.to.have.status(201)});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Hai giao dịch",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions?receivableId={{rid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function(){pm.response.to.have.status(200)});",
+              "pm.test(\"Hai giao dịch\",()=>pm.expect(pm.response.json().totalElements).to.eql(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Biên nhận lần đầu sau khi thu đủ",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/transactions/{{txId}}/receipt",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function(){pm.response.to.have.status(200)});",
+              "pm.test(\"Đủ tiền\",()=>pm.expect(pm.response.json().receivableSummary.remainingAmount).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
