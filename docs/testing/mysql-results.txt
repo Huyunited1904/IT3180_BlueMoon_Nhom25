@@ -1,0 +1,13 @@
+Không chạy được SQL.
+2026-12-11T15:25:38.896781Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-11T15:25:39.232451Z 0 [System] [MY-010116] [Server] /tmp/bm_mysql/bin/mysqld (mysqld 8.4.7) starting as process 2
+2026-12-11T15:25:39.240924Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-11T15:25:39.341332Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-11T15:25:39.518143Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-11T15:25:39.518160Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-11T15:25:39.519976Z 0 [ERROR] [MY-010269] [Server] Can't start server: UNIX Socket : Operation not permitted
+2026-12-11T15:25:39.519985Z 0 [ERROR] [MY-010119] [Server] Aborting
+2026-12-11T15:25:40.980079Z 0 [System] [MY-010910] [Server] /tmp/bm_mysql/bin/mysqld: Shutdown complete (mysqld 8.4.7)  MySQL Community Server - GPL.
+2026-12-11T15:25:40.980091Z 0 [System] [MY-015016] [Server] MySQL Server - end.
+
+Client: ERROR 2001 (HY000): Can't create UNIX socket (1)
