@@ -90,8 +90,8 @@ public interface TemporaryResidenceRepository extends JpaRepository<TemporaryRes
             r.residentCode,
             r.fullName,
             t.householdId,
-            h.householdCode,
-            a.apartmentCode,
+            h.code,
+            a.code,
             t.recordType,
             t.startDate,
             t.endDate,
@@ -102,7 +102,7 @@ public interface TemporaryResidenceRepository extends JpaRepository<TemporaryRes
         FROM TemporaryResidence t
         JOIN Resident r ON r.id = t.residentId
         JOIN Household h ON h.id = t.householdId
-        JOIN Apartment a ON a.id = h.apartmentId
+        JOIN h.apartment a
         WHERE t.id = :id
         """)
     Optional<TemporaryResidenceView> findDetailViewById(@Param("id") Long id);
@@ -115,8 +115,8 @@ public interface TemporaryResidenceRepository extends JpaRepository<TemporaryRes
                 r.residentCode,
                 r.fullName,
                 t.householdId,
-                h.householdCode,
-                a.apartmentCode,
+                h.code,
+                a.code,
                 t.recordType,
                 t.startDate,
                 t.endDate,
@@ -127,7 +127,7 @@ public interface TemporaryResidenceRepository extends JpaRepository<TemporaryRes
             FROM TemporaryResidence t
             JOIN Resident r ON r.id = t.residentId
             JOIN Household h ON h.id = t.householdId
-            JOIN Apartment a ON a.id = h.apartmentId
+            JOIN h.apartment a
             WHERE (:residentId IS NULL OR t.residentId = :residentId)
               AND (:householdId IS NULL OR t.householdId = :householdId)
               AND (:recordType IS NULL OR t.recordType = :recordType)

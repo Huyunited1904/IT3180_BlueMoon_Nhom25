@@ -10,7 +10,6 @@ import com.bluemoon.backend.entity.Resident;
 import com.bluemoon.backend.entity.TemporaryRecordType;
 import com.bluemoon.backend.entity.TemporaryResidence;
 import com.bluemoon.backend.exception.ApiException;
-import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.HouseholdRepository;
 import com.bluemoon.backend.repository.ResidenceHistoryRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
@@ -66,7 +65,6 @@ public class TemporaryResidenceService {
     private final TemporaryResidenceRepository temporaryResidenceRepository;
     private final ResidentRepository residentRepository;
     private final HouseholdRepository householdRepository;
-    private final ApartmentRepository apartmentRepository;
     private final ResidenceHistoryRepository residenceHistoryRepository;
     private final AuditLogService auditLogService;
 
@@ -77,14 +75,12 @@ public class TemporaryResidenceService {
         TemporaryResidenceRepository temporaryResidenceRepository,
         ResidentRepository residentRepository,
         HouseholdRepository householdRepository,
-        ApartmentRepository apartmentRepository,
         ResidenceHistoryRepository residenceHistoryRepository,
         AuditLogService auditLogService
     ) {
         this.temporaryResidenceRepository = temporaryResidenceRepository;
         this.residentRepository = residentRepository;
         this.householdRepository = householdRepository;
-        this.apartmentRepository = apartmentRepository;
         this.residenceHistoryRepository = residenceHistoryRepository;
         this.auditLogService = auditLogService;
     }
@@ -136,7 +132,7 @@ public class TemporaryResidenceService {
         Household household = householdRepository.findByIdForUpdate(householdId)
             .orElseThrow(() -> ApiException.badRequest("INVALID_HOUSEHOLD_REFERENCE", "Hộ gia đình tham chiếu không tồn tại."));
 
-        String apartmentCode = resolveApartmentCode(household.getApartmentId());
+        String apartmentCode = resolveApartmentCode(household);
 
         if (recordType == TemporaryRecordType.TAM_VANG) {
             validateAbsenceResidenceContext(resident.getId(), household.getId(), startDate, endDate);
@@ -161,7 +157,7 @@ public class TemporaryResidenceService {
         details.put("residentId", resident.getId());
         details.put("residentCode", resident.getResidentCode());
         details.put("householdId", household.getId());
-        details.put("householdCode", household.getHouseholdCode());
+        details.put("householdCode", household.getCode());
         details.put("apartmentCode", apartmentCode);
         details.put("recordType", recordType.getApiValue());
         details.put("startDate", startDate.toString());
@@ -175,7 +171,7 @@ public class TemporaryResidenceService {
             "TEMPORARY_RESIDENCE_CREATE",
             "TEMPORARY_RESIDENCE",
             String.valueOf(saved.getId()),
-            "Tạo đăng ký " + label + " cho cư dân " + resident.getResidentCode() + " tại hộ " + household.getHouseholdCode(),
+            "Tạo đăng ký " + label + " cho cư dân " + resident.getResidentCode() + " tại hộ " + household.getCode(),
             details
         );
 
@@ -185,7 +181,7 @@ public class TemporaryResidenceService {
             resident.getResidentCode(),
             resident.getFullName(),
             household.getId(),
-            household.getHouseholdCode(),
+            household.getCode(),
             apartmentCode,
             recordType.getApiValue(),
             saved.getStartDate().toString(),
@@ -361,7 +357,7 @@ public class TemporaryResidenceService {
                 "Không tìm thấy hộ gia đình gắn với đăng ký."
             ));
 
-        String apartmentCode = resolveApartmentCode(household.getApartmentId());
+        String apartmentCode = resolveApartmentCode(household);
 
         // Làm mới bản ghi từ DB sau khi giữ khóa để đọc đúng phiên bản và giá trị trước mới nhất.
         entityManager.refresh(existing);
@@ -417,7 +413,7 @@ public class TemporaryResidenceService {
         details.put("residentId", resident.getId());
         details.put("residentCode", resident.getResidentCode());
         details.put("householdId", household.getId());
-        details.put("householdCode", household.getHouseholdCode());
+        details.put("householdCode", household.getCode());
         details.put("apartmentCode", apartmentCode);
         details.put("recordType", recordType.getApiValue());
         details.put("startDate", startDate.toString());
@@ -429,7 +425,7 @@ public class TemporaryResidenceService {
             "TEMPORARY_RESIDENCE_UPDATE",
             "TEMPORARY_RESIDENCE",
             String.valueOf(id),
-            "Cập nhật đăng ký " + label + " cho cư dân " + resident.getResidentCode() + " tại hộ " + household.getHouseholdCode(),
+            "Cập nhật đăng ký " + label + " cho cư dân " + resident.getResidentCode() + " tại hộ " + household.getCode(),
             details
         );
 
@@ -439,7 +435,7 @@ public class TemporaryResidenceService {
             resident.getResidentCode(),
             resident.getFullName(),
             household.getId(),
-            household.getHouseholdCode(),
+            household.getCode(),
             apartmentCode,
             recordType.getApiValue(),
             startDate.toString(),
@@ -492,10 +488,9 @@ public class TemporaryResidenceService {
         }
     }
 
-    private String resolveApartmentCode(Long apartmentId) {
-        return apartmentRepository.findById(apartmentId)
-            .map(Apartment::getApartmentCode)
-            .orElse(null);
+    private String resolveApartmentCode(Household household) {
+        Apartment apartment = household.getApartment();
+        return apartment != null ? apartment.getCode() : null;
     }
 
     private ApiException concurrentModificationError() {
