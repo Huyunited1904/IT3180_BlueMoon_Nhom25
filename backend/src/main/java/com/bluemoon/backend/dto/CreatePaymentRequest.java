@@ -19,8 +19,8 @@ public record CreatePaymentRequest(
     @Positive(message = "Số tiền thu phải lớn hơn 0.")
     @Digits(
         integer = 13,
-        fraction = 2,
-        message = "Số tiền thu tối đa 13 chữ số phần nguyên và 2 chữ số thập phân."
+        fraction = 0,
+        message = "Số tiền thu phải là số nguyên đồng, tối đa 13 chữ số."
     )
     BigDecimal amount,
 
