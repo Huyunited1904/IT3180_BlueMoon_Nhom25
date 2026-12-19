@@ -58,7 +58,10 @@ Theo ma trận quyền hiện tại, `ADMIN` và `FEE_COLLECTOR` được thực
 | Trường | Kiểu | Bắt buộc | Quy tắc |
 |---|---|---|---|
 | `receivableId` | Số nguyên | Có | ID khoản phải thu; lớn hơn `0` |
-| `amount` | Số thập phân | Có | Lớn hơn `0`; tối đa 13 chữ số phần nguyên và 2 chữ số thập phân |
+- `amount` sử dụng đơn vị VND và phải là số nguyên đồng.
+- Không chấp nhận phần lẻ của đồng, ví dụ `1000.5`.
+- Không tự làm tròn số tiền không hợp lệ; trả `400 VALIDATION_ERROR`.
+- Backend vẫn sử dụng `BigDecimal`; không cần đổi kiểu cột database.
 | `paymentMethod` | Enum | Có | `CASH`, `BANK_TRANSFER` hoặc `OTHER` |
 | `referenceCode` | Chuỗi | Không | Tối đa 80 ký tự |
 | `note` | Chuỗi | Không | Tối đa 255 ký tự |
@@ -183,7 +186,7 @@ Dữ liệu dùng để đối chiếu:
 - `note` sau chuẩn hóa.
 - ID người thu.
 
-Ví dụ `300000` và `300000.00` được coi là cùng số tiền.
+Số tiền được đối chiếu theo giá trị số bằng `BigDecimal.compareTo()`, không so sánh chuỗi hoặc dùng `equals()`. Request vẫn phải vượt qua validation số nguyên đồng trước khi xử lý.
 
 Đối với request gửi lại hợp lệ:
 
@@ -371,7 +374,7 @@ Không sửa hoặc xóa giao dịch thu đã lưu. Sai sót được xử lý b
 | PAY-01 | Thu một phần hợp lệ | `201`; tăng số đã thu, giảm số còn thiếu |
 | PAY-02 | Thu đúng toàn bộ số còn thiếu | `201`; số còn thiếu bằng `0` |
 | PAY-03 | Thu vượt số còn thiếu | `409 PAYMENT_EXCEEDS_REMAINING`; không lưu |
-| PAY-04 | Số tiền bằng `0`, âm hoặc quá 2 chữ số thập phân | `400 VALIDATION_ERROR` |
+| PAY-04 | Số tiền bằng `0`, âm, có phần lẻ như `1000.5` hoặc vượt 13 chữ số phần nguyên | `400 VALIDATION_ERROR`; không tạo giao dịch, không đổi bộ đếm và không ghi audit thu tiền |
 | PAY-05 | Khoản phải thu không tồn tại | `404 RECEIVABLE_NOT_FOUND` |
 | PAY-06 | Khoản phải thu đã đóng đủ, dùng khóa mới | `409 PAYMENT_NOT_ALLOWED` |
 | PAY-07 | Thiếu trường, enum sai hoặc chuỗi quá dài | `400 VALIDATION_ERROR` |
