@@ -7,15 +7,16 @@ import com.bluemoon.backend.dto.PageResponse;
 import com.bluemoon.backend.dto.UpdateHouseholdRequest;
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Household;
-import com.bluemoon.backend.entity.HouseholdStatus;
 import com.bluemoon.backend.entity.RelationshipToHead;
-import com.bluemoon.backend.entity.ResidenceHistory;
+import com.bluemoon.backend.entity.Resident;
 import com.bluemoon.backend.exception.ApiException;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.HouseholdRepository;
 import com.bluemoon.backend.repository.ResidenceHistoryRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class HouseholdService {
+
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final String STATUS_ACTIVE = "DANG_HOAT_DONG";
+    private static final String STATUS_INACTIVE = "NGUNG_HOAT_DONG";
+    private static final Set<String> VALID_STATUSES = Set.of(STATUS_ACTIVE, STATUS_INACTIVE);
 
     private static final Pattern PHONE_PATTERN = Pattern.compile("^[0-9+()\\-\\s]{8,20}$");
     private static final Set<String> CREATE_ALLOWED_FIELDS = Set.of(
@@ -78,13 +84,13 @@ public class HouseholdService {
             fieldErrors.put("size", "Số bản ghi mỗi trang phải từ 1 đến 100.");
         }
 
-        HouseholdStatus parsedStatus = null;
+        String parsedStatus = null;
         if (statusParam != null && !statusParam.trim().isEmpty()) {
             String normalizedStatus = statusParam.trim().toUpperCase(Locale.ROOT);
-            try {
-                parsedStatus = HouseholdStatus.valueOf(normalizedStatus);
-            } catch (IllegalArgumentException ex) {
+            if (!VALID_STATUSES.contains(normalizedStatus)) {
                 fieldErrors.put("status", "Trạng thái hộ chỉ chấp nhận DANG_HOAT_DONG hoặc NGUNG_HOAT_DONG.");
+            } else {
+                parsedStatus = normalizedStatus;
             }
         }
 
@@ -99,7 +105,7 @@ public class HouseholdService {
             normalizedKeyword,
             normalizedApartmentCode,
             parsedStatus,
-            LocalDate.now(),
+            LocalDate.now(VIETNAM_ZONE),
             PageRequest.of(page, size)
         );
         return PageResponse.from(result);
@@ -117,34 +123,35 @@ public class HouseholdService {
         Household household = householdRepository.findWithApartmentById(householdId)
             .orElseThrow(() -> ApiException.notFound("HOUSEHOLD_NOT_FOUND", "Không tìm thấy hồ sơ hộ gia đình."));
 
-        List<ResidenceHistory> currentMembers = residenceHistoryRepository.findCurrentMembersByHouseholdId(
+        List<Object[]> rawMembers = residenceHistoryRepository.findCurrentMembersWithRoleByHouseholdId(
             householdId,
-            LocalDate.now()
+            LocalDate.now(VIETNAM_ZONE)
         );
 
-        String headName = currentMembers.stream()
-            .filter(rh -> rh.getRelationshipToHead() == RelationshipToHead.CHU_HO)
-            .map(rh -> rh.getResident().getFullName())
-            .findFirst()
-            .orElse(null);
-
-        List<HouseholdDetailResponse.MemberItem> memberItems = currentMembers.stream()
-            .map(rh -> new HouseholdDetailResponse.MemberItem(
-                rh.getResident().getId(),
-                rh.getResident().getResidentCode(),
-                rh.getResident().getFullName(),
-                rh.getRelationshipToHead().name()
-            ))
-            .toList();
+        String headName = null;
+        List<HouseholdDetailResponse.MemberItem> memberItems = new ArrayList<>(rawMembers.size());
+        for (Object[] row : rawMembers) {
+            Resident res = (Resident) row[0];
+            RelationshipToHead role = (RelationshipToHead) row[1];
+            if (role == RelationshipToHead.CHU_HO && headName == null) {
+                headName = res.getFullName();
+            }
+            memberItems.add(new HouseholdDetailResponse.MemberItem(
+                res.getId(),
+                res.getResidentCode(),
+                res.getFullName(),
+                role.name()
+            ));
+        }
 
         return new HouseholdDetailResponse(
             household.getId(),
-            household.getHouseholdCode(),
-            household.getApartment().getApartmentCode(),
+            household.getCode(),
+            household.getApartment().getCode(),
             headName,
             household.getContactPhone(),
             household.getApartment().getArea(),
-            household.getStatus().name(),
+            household.getStatus(),
             memberItems
         );
     }
@@ -153,7 +160,7 @@ public class HouseholdService {
     public HouseholdResponse createHousehold(Map<String, Object> rawBody) {
         CreateHouseholdRequest req = parseCreateRequest(rawBody);
 
-        if (householdRepository.existsByHouseholdCode(req.householdCode())) {
+        if (householdRepository.existsByCode(req.householdCode())) {
             throw ApiException.conflict(
                 "HOUSEHOLD_CODE_ALREADY_EXISTS",
                 "Mã hộ đã được sử dụng.",
@@ -161,13 +168,13 @@ public class HouseholdService {
             );
         }
 
-        Apartment apartment = apartmentRepository.findByApartmentCodeForUpdate(req.apartmentCode())
+        Apartment apartment = apartmentRepository.findByCodeForUpdate(req.apartmentCode())
             .orElse(null);
 
         if (apartment != null) {
             boolean hasActiveHousehold = householdRepository.existsByApartment_IdAndStatus(
                 apartment.getId(),
-                HouseholdStatus.DANG_HOAT_DONG
+                STATUS_ACTIVE
             );
             if (hasActiveHousehold) {
                 throw ApiException.conflict(
@@ -180,16 +187,16 @@ public class HouseholdService {
             apartment = apartmentRepository.saveAndFlush(apartment);
         } else {
             Apartment newApartment = new Apartment();
-            newApartment.setApartmentCode(req.apartmentCode());
+            newApartment.setCode(req.apartmentCode());
             newApartment.setArea(req.area());
             apartment = apartmentRepository.saveAndFlush(newApartment);
         }
 
         Household household = new Household();
-        household.setHouseholdCode(req.householdCode());
+        household.setCode(req.householdCode());
         household.setApartment(apartment);
         household.setContactPhone(req.contactPhone());
-        household.setStatus(HouseholdStatus.DANG_HOAT_DONG);
+        household.setStatus(STATUS_ACTIVE);
 
         Household saved;
         try {
@@ -203,24 +210,24 @@ public class HouseholdService {
         }
 
         Map<String, Object> auditDetails = new LinkedHashMap<>();
-        auditDetails.put("householdCode", saved.getHouseholdCode());
-        auditDetails.put("apartmentCode", apartment.getApartmentCode());
+        auditDetails.put("householdCode", saved.getCode());
+        auditDetails.put("apartmentCode", apartment.getCode());
         auditDetails.put("contactPhone", saved.getContactPhone());
         auditDetails.put("area", apartment.getArea());
-        auditDetails.put("status", saved.getStatus().name());
+        auditDetails.put("status", saved.getStatus());
 
         auditLogService.record(
             "CREATE_HOUSEHOLD",
             "HOUSEHOLD",
             String.valueOf(saved.getId()),
-            "Tạo hồ sơ hộ gia đình: " + saved.getHouseholdCode(),
+            "Tạo hồ sơ hộ gia đình: " + saved.getCode(),
             auditDetails
         );
 
         return new HouseholdResponse(
             saved.getId(),
-            saved.getHouseholdCode(),
-            apartment.getApartmentCode(),
+            saved.getCode(),
+            apartment.getCode(),
             null,
             saved.getContactPhone(),
             apartment.getArea(),
@@ -243,16 +250,16 @@ public class HouseholdService {
             .orElseThrow(() -> ApiException.notFound("HOUSEHOLD_NOT_FOUND", "Không tìm thấy hồ sơ hộ gia đình."));
 
         Apartment apartment = household.getApartment();
-        if (!apartment.getApartmentCode().equals(req.apartmentCode())) {
+        if (!apartment.getCode().equals(req.apartmentCode())) {
             throw ApiException.conflict(
                 "HOUSEHOLD_UPDATE_CONFLICT",
                 "Không được đổi căn hộ của hồ sơ hộ đã lập.",
-                Map.of("apartmentCode", "Hồ sơ hộ đang gắn cố định với căn hộ " + apartment.getApartmentCode() + ".")
+                Map.of("apartmentCode", "Hồ sơ hộ đang gắn cố định với căn hộ " + apartment.getCode() + ".")
             );
         }
 
         Map<String, Object> before = new LinkedHashMap<>();
-        before.put("apartmentCode", apartment.getApartmentCode());
+        before.put("apartmentCode", apartment.getCode());
         before.put("contactPhone", household.getContactPhone());
         before.put("area", apartment.getArea());
 
@@ -270,20 +277,22 @@ public class HouseholdService {
             );
         }
 
-        String headName = residenceHistoryRepository.findCurrentMembersByHouseholdId(householdId, LocalDate.now())
-            .stream()
-            .filter(rh -> rh.getRelationshipToHead() == RelationshipToHead.CHU_HO)
-            .map(rh -> rh.getResident().getFullName())
+        String headName = residenceHistoryRepository.findCurrentMembersWithRoleByHouseholdId(
+            householdId,
+            LocalDate.now(VIETNAM_ZONE)
+        ).stream()
+            .filter(row -> row[1] == RelationshipToHead.CHU_HO)
+            .map(row -> ((Resident) row[0]).getFullName())
             .findFirst()
             .orElse(null);
 
         Map<String, Object> after = new LinkedHashMap<>();
-        after.put("apartmentCode", apartment.getApartmentCode());
+        after.put("apartmentCode", apartment.getCode());
         after.put("contactPhone", household.getContactPhone());
         after.put("area", apartment.getArea());
 
         Map<String, Object> auditDetails = new LinkedHashMap<>();
-        auditDetails.put("householdCode", household.getHouseholdCode());
+        auditDetails.put("householdCode", household.getCode());
         auditDetails.put("before", before);
         auditDetails.put("after", after);
 
@@ -291,14 +300,14 @@ public class HouseholdService {
             "UPDATE_HOUSEHOLD",
             "HOUSEHOLD",
             String.valueOf(household.getId()),
-            "Cập nhật hồ sơ hộ gia đình: " + household.getHouseholdCode(),
+            "Cập nhật hồ sơ hộ gia đình: " + household.getCode(),
             auditDetails
         );
 
         return new HouseholdResponse(
             household.getId(),
-            household.getHouseholdCode(),
-            apartment.getApartmentCode(),
+            household.getCode(),
+            apartment.getCode(),
             headName,
             household.getContactPhone(),
             apartment.getArea(),

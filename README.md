@@ -166,3 +166,20 @@ Kết quả kiểm thử ghi rõ môi trường, dữ liệu, kết quả mong �
 | Thiết kế | Kiến trúc hệ thống, thiết kế CSDL, API, giao diện và quy tắc xử lý nghiệp vụ |
 
 Tài liệu đang review được theo dõi qua Pull Request. Tài liệu được duyệt sẽ được cập nhật vào các thư mục tương ứng trên nhánh `main`.
+   
+   
+   
+   #####
+   ## Khởi tạo cơ sở dữ liệu
+
+Yêu cầu: MySQL 8.0.16 trở lên.
+
+Thứ tự chạy:
+
+1. database/auth_audit.sql
+2. bluemoon_sql/01_bluemoon_schema.sql
+3. bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql
+4. bluemoon_sql/02_bluemoon_seed_mvp.sql
+5. bluemoon_sql/bluemoon_test.sql
+
+[Xem hướng dẫn database chi tiết](bluemoon_sql/README.md).

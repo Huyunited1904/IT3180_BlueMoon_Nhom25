@@ -11,7 +11,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import org.junit.jupiter.api.AfterEach;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,11 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class HouseholdAndResidentIntegrationTest {
 
-    private static final String TEST_APT_CODE = "IT-A9901";
-    private static final String TEST_HH_CODE = "IT-HO-9901";
-    private static final String TEST_RES_HEAD = "IT-CD-9901";
-    private static final String TEST_RES_MEMBER = "IT-CD-9902";
-    private static final String TEST_RES_UNLINKED = "IT-CD-9903";
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @LocalServerPort
     private int port;
@@ -38,22 +36,15 @@ class HouseholdAndResidentIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    @AfterEach
-    void cleanupTestData() {
-        // Xóa tạm trigger chặn xóa lịch sử chỉ cho dòng IT-* hoặc dọn qua tắt kiểm tra trong môi trường test:
-        // Vì trg_cu_tru_bd và trg_quan_he_bd chặn DELETE trên bảng lịch sử, ta chỉ chạy test với mã riêng
-        // hoặc khôi phục lại diện tích seed nếu test có sửa dữ liệu seed.
-        jdbcTemplate.update("UPDATE can_ho SET dien_tich = 70.00 WHERE id_can_ho = 1");
-    }
-
     @Test
     void fullHouseholdResidentSearchValidationAuthAndDatabaseChecks() throws Exception {
-        String suffix = String.valueOf(System.currentTimeMillis() % 100000);
-        String aptCode = TEST_APT_CODE + "-" + suffix;
-        String hhCode = TEST_HH_CODE + "-" + suffix;
-        String headCode = TEST_RES_HEAD + "-" + suffix;
-        String memberCode = TEST_RES_MEMBER + "-" + suffix;
-        String unlinkedCode = TEST_RES_UNLINKED + "-" + suffix;
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String aptCode = "IT-A-" + suffix;
+        String hhCode = "IT-HO-" + suffix;
+        String headCode = "IT-CD1-" + suffix;
+        String memberCode = "IT-CD2-" + suffix;
+        String unlinkedCode = "IT-CD3-" + suffix;
+        String moveInDate = LocalDate.now(VIETNAM_ZONE).minusDays(15).toString();
 
         // 1. Chưa đăng nhập gọi GET /api/households -> 401 UNAUTHENTICATED
         HttpClient anon = newClient();
@@ -182,39 +173,71 @@ class HouseholdAndResidentIntegrationTest {
         );
         assertEquals(400, forbiddenHhCodeUpdate.statusCode());
 
-        // Kiểm chứng đổi diện tích hộ seed (id_ho = 1) KHÔNG làm thay đổi khoản phải thu kỳ cũ (id_khoan_phai_thu = 1)
-        BigDecimal oldReceivableAmount = jdbcTemplate.queryForObject(
-            "SELECT so_tien_phai_thu FROM khoan_phai_thu WHERE id_khoan_phai_thu = 1",
-            BigDecimal.class
+        // Tạo khoản thu, kỳ thu và khoản phải thu test riêng cho hộ vừa tạo (không chạm dữ liệu seed)
+        String feeCode = "IT-FEE-" + suffix;
+        String periodCode = "IT-KY-" + suffix;
+        jdbcTemplate.update(
+            "INSERT INTO khoan_thu (ma_khoan_thu, ten_khoan_thu, loai_khoan_thu, cach_tinh) VALUES (?, 'Phí QL Test', 'BAT_BUOC', 'THEO_DIEN_TICH')",
+            feeCode
         );
-        BigDecimal oldSnapshotArea = jdbcTemplate.queryForObject(
-            "SELECT dien_tich_ap_dung FROM khoan_phai_thu WHERE id_khoan_phai_thu = 1",
-            BigDecimal.class
+        Long testFeeId = jdbcTemplate.queryForObject(
+            "SELECT id_khoan_thu FROM khoan_thu WHERE ma_khoan_thu = ?",
+            Long.class,
+            feeCode
         );
-        HttpResponse<String> updateSeedHh = putJson(
+        jdbcTemplate.update(
+            "INSERT INTO ky_thu (id_khoan_thu, ma_ky_thu, ten_ky_thu, ngay_bat_dau, ngay_ket_thuc, han_dong, don_gia_ap_dung, trang_thai) VALUES (?, ?, 'Kỳ Test', '2026-11-01', '2026-11-30', '2026-11-15', 10000.00, 'DANG_THU')",
+            testFeeId,
+            periodCode
+        );
+        Long testPeriodId = jdbcTemplate.queryForObject(
+            "SELECT id_ky_thu FROM ky_thu WHERE id_khoan_thu = ? AND ma_ky_thu = ?",
+            Long.class,
+            testFeeId,
+            periodCode
+        );
+        jdbcTemplate.update(
+            "INSERT INTO khoan_phai_thu (id_ho, id_khoan_thu, id_ky_thu, dien_tich_ap_dung, don_gia_ap_dung, so_tien_phai_thu, han_dong_ap_dung, nguoi_lap_id) VALUES (?, ?, ?, 75.50, 10000.00, 755000.00, '2026-11-15', 1)",
+            householdId,
+            testFeeId,
+            testPeriodId
+        );
+        Long testReceivableId = jdbcTemplate.queryForObject(
+            "SELECT id_khoan_phai_thu FROM khoan_phai_thu WHERE id_ho = ? AND id_khoan_thu = ? AND id_ky_thu = ?",
+            Long.class,
+            householdId,
+            testFeeId,
+            testPeriodId
+        );
+
+        // Đổi diện tích hộ test sang 82.50 -> khoản phải thu kỳ cũ của hộ test phải giữ nguyên 75.50 và 755000.00
+        HttpResponse<String> updateTestHh = putJson(
             manager,
-            "/api/households/1",
+            "/api/households/" + householdId,
             """
             {
-              "apartmentCode": "A-101",
+              "apartmentCode": "%s",
               "contactPhone": "0901000099",
               "area": 82.5
             }
-            """,
+            """.formatted(aptCode),
             managerCsrf
         );
-        assertEquals(200, updateSeedHh.statusCode());
+        assertEquals(200, updateTestHh.statusCode());
+        assertEquals(0, new BigDecimal("82.5").compareTo(json(updateTestHh).get("area").decimalValue()));
 
         BigDecimal afterReceivableAmount = jdbcTemplate.queryForObject(
-            "SELECT so_tien_phai_thu FROM khoan_phai_thu WHERE id_khoan_phai_thu = 1",
-            BigDecimal.class
+            "SELECT so_tien_phai_thu FROM khoan_phai_thu WHERE id_khoan_phai_thu = ?",
+            BigDecimal.class,
+            testReceivableId
         );
         BigDecimal afterSnapshotArea = jdbcTemplate.queryForObject(
-            "SELECT dien_tich_ap_dung FROM khoan_phai_thu WHERE id_khoan_phai_thu = 1",
-            BigDecimal.class
+            "SELECT dien_tich_ap_dung FROM khoan_phai_thu WHERE id_khoan_phai_thu = ?",
+            BigDecimal.class,
+            testReceivableId
         );
-        assertEquals(0, oldReceivableAmount.compareTo(afterReceivableAmount));
-        assertEquals(0, oldSnapshotArea.compareTo(afterSnapshotArea));
+        assertEquals(0, new BigDecimal("755000.00").compareTo(afterReceivableAmount));
+        assertEquals(0, new BigDecimal("75.50").compareTo(afterSnapshotArea));
 
         // 7. Tạo cư dân chưa có hộ cư trú chính (householdId = null, relationshipToHead = null) -> 201
         HttpResponse<String> unlinkedRes = postJson(
@@ -260,9 +283,9 @@ class HouseholdAndResidentIntegrationTest {
               "fullName": "Nguyễn Chủ Hộ Test",
               "householdId": %d,
               "relationshipToHead": "CHU_HO",
-              "moveInDate": "2026-06-01"
+              "moveInDate": "%s"
             }
-            """.formatted(headCode, householdId),
+            """.formatted(headCode, householdId, moveInDate),
             managerCsrf
         );
         assertEquals(201, headRes.statusCode());
@@ -277,9 +300,9 @@ class HouseholdAndResidentIntegrationTest {
               "fullName": "Chủ Hộ Thứ Hai",
               "householdId": %d,
               "relationshipToHead": "CHU_HO",
-              "moveInDate": "2026-06-02"
+              "moveInDate": "%s"
             }
-            """.formatted(suffix, householdId),
+            """.formatted(suffix, householdId, moveInDate),
             managerCsrf
         );
         assertEquals(409, secondHead.statusCode());
@@ -294,9 +317,9 @@ class HouseholdAndResidentIntegrationTest {
               "fullName": "Nguyễn Thành Viên",
               "householdId": %d,
               "relationshipToHead": "VO_CHONG",
-              "moveInDate": "2026-06-01"
+              "moveInDate": "%s"
             }
-            """.formatted(memberCode, householdId),
+            """.formatted(memberCode, householdId, moveInDate),
             managerCsrf
         );
         assertEquals(201, memberRes.statusCode());

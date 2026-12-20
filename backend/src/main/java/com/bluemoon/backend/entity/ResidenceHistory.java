@@ -4,12 +4,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -23,23 +20,17 @@ public class ResidenceHistory {
     @Column(name = "id_lich_su")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "id_cu_dan", nullable = false)
-    private Resident resident;
+    @Column(name = "id_cu_dan", nullable = false, updatable = false)
+    private Long residentId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "id_ho", nullable = false)
-    private Household household;
+    @Column(name = "id_ho", nullable = false, updatable = false)
+    private Long householdId;
 
     @Enumerated(EnumType.STRING)
-    @Column(
-        name = "quan_he_voi_chu_ho",
-        nullable = false,
-        columnDefinition = "ENUM('CHU_HO','VO_CHONG','CON','CHA_ME','ANH_CHI_EM','KHAC')"
-    )
+    @Column(name = "quan_he_voi_chu_ho", nullable = false, length = 20)
     private RelationshipToHead relationshipToHead;
 
-    @Column(name = "ngay_chuyen_den", nullable = false)
+    @Column(name = "ngay_chuyen_den", nullable = false, updatable = false)
     private LocalDate moveInDate;
 
     @Column(name = "ngay_chuyen_di")
@@ -48,30 +39,33 @@ public class ResidenceHistory {
     @Column(name = "ly_do_chuyen_di", length = 255)
     private String moveOutReason;
 
-    @Column(name = "nguoi_ghi_nhan_id", nullable = false)
+    @Column(name = "nguoi_ghi_nhan_id", nullable = false, updatable = false)
     private Long recordedByUserId;
 
     @Column(name = "tao_luc", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    public ResidenceHistory() {
+    }
+
     public Long getId() {
         return id;
     }
 
-    public Resident getResident() {
-        return resident;
+    public Long getResidentId() {
+        return residentId;
     }
 
-    public void setResident(Resident resident) {
-        this.resident = resident;
+    public void setResidentId(Long residentId) {
+        this.residentId = residentId;
     }
 
-    public Household getHousehold() {
-        return household;
+    public Long getHouseholdId() {
+        return householdId;
     }
 
-    public void setHousehold(Household household) {
-        this.household = household;
+    public void setHouseholdId(Long householdId) {
+        this.householdId = householdId;
     }
 
     public RelationshipToHead getRelationshipToHead() {

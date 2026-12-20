@@ -16,7 +16,10 @@ import com.bluemoon.backend.repository.ResidenceHistoryRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -30,6 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ResidentService {
+
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter STRICT_DATE_FORMAT =
+        DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
 
     private static final Set<String> CREATE_ALLOWED_FIELDS = Set.of(
         "residentCode",
@@ -90,7 +97,7 @@ public class ResidentService {
         Page<ResidentResponse> result = residentRepository.searchResidents(
             normalizedKeyword,
             householdId,
-            LocalDate.now(),
+            LocalDate.now(VIETNAM_ZONE),
             PageRequest.of(page, size)
         );
         return PageResponse.from(result);
@@ -110,19 +117,22 @@ public class ResidentService {
 
         ResidenceHistory currentRh = residenceHistoryRepository.findCurrentByResidentId(
             residentId,
-            LocalDate.now()
+            LocalDate.now(VIETNAM_ZONE)
         ).orElse(null);
 
         String relationship = null;
         ResidentDetailResponse.HouseholdSummary householdSummary = null;
         if (currentRh != null) {
             relationship = currentRh.getRelationshipToHead().name();
-            Household hh = currentRh.getHousehold();
-            householdSummary = new ResidentDetailResponse.HouseholdSummary(
-                hh.getId(),
-                hh.getHouseholdCode(),
-                hh.getApartment().getApartmentCode()
-            );
+            Household hh = householdRepository.findWithApartmentById(currentRh.getHouseholdId())
+                .orElse(null);
+            if (hh != null) {
+                householdSummary = new ResidentDetailResponse.HouseholdSummary(
+                    hh.getId(),
+                    hh.getCode(),
+                    hh.getApartment().getCode()
+                );
+            }
         }
 
         return new ResidentDetailResponse(
@@ -159,7 +169,11 @@ public class ResidentService {
                 ));
 
             if (req.relationshipToHead() == RelationshipToHead.CHU_HO
-                && residenceHistoryRepository.existsOverlappingHeadOfHousehold(targetHousehold.getId(), req.moveInDate())) {
+                && residenceHistoryRepository.existsOverlappingOpenHeadForHousehold(
+                    targetHousehold.getId(),
+                    RelationshipToHead.CHU_HO,
+                    req.moveInDate()
+                )) {
                 throw ApiException.conflict(
                     "HOUSEHOLD_HEAD_CONFLICT",
                     "Hộ gia đình đã có chủ hộ trong khoảng thời gian này.",
@@ -185,8 +199,8 @@ public class ResidentService {
 
         if (targetHousehold != null) {
             ResidenceHistory rh = new ResidenceHistory();
-            rh.setResident(savedResident);
-            rh.setHousehold(targetHousehold);
+            rh.setResidentId(savedResident.getId());
+            rh.setHouseholdId(targetHousehold.getId());
             rh.setRelationshipToHead(req.relationshipToHead());
             rh.setMoveInDate(req.moveInDate());
             rh.setRecordedByUserId(actor.getUserId());
@@ -205,7 +219,7 @@ public class ResidentService {
         auditDetails.put("residentCode", savedResident.getResidentCode());
         auditDetails.put("fullName", savedResident.getFullName());
         auditDetails.put("householdId", targetHousehold == null ? null : targetHousehold.getId());
-        auditDetails.put("householdCode", targetHousehold == null ? null : targetHousehold.getHouseholdCode());
+        auditDetails.put("householdCode", targetHousehold == null ? null : targetHousehold.getCode());
         auditDetails.put("relationshipToHead", req.relationshipToHead() == null ? null : req.relationshipToHead().name());
         auditDetails.put("moveInDate", req.moveInDate() == null ? null : req.moveInDate().toString());
 
@@ -222,7 +236,7 @@ public class ResidentService {
             savedResident.getResidentCode(),
             savedResident.getFullName(),
             targetHousehold == null ? null : targetHousehold.getId(),
-            targetHousehold == null ? null : targetHousehold.getHouseholdCode(),
+            targetHousehold == null ? null : targetHousehold.getCode(),
             req.relationshipToHead()
         );
     }
@@ -245,7 +259,6 @@ public class ResidentService {
 
         UpdateResidentRequest req = parseUpdateRequest(rawBody);
 
-        // Khóa cư dân -> kỳ cư trú đang mở -> hộ liên quan để tránh race condition
         Resident resident = residentRepository.findByIdForUpdate(residentId)
             .orElseThrow(() -> ApiException.notFound("RESIDENT_NOT_FOUND", "Không tìm thấy hồ sơ cư dân."));
 
@@ -254,8 +267,8 @@ public class ResidentService {
 
         Household currentHousehold = null;
         if (openRh != null) {
-            currentHousehold = householdRepository.findWithApartmentByIdForUpdate(openRh.getHousehold().getId())
-                .orElse(openRh.getHousehold());
+            currentHousehold = householdRepository.findWithApartmentByIdForUpdate(openRh.getHouseholdId())
+                .orElse(null);
         }
 
         if (openRh == null && req.relationshipToHead() != null) {
@@ -312,8 +325,6 @@ public class ResidentService {
             }
         }
 
-        // Chỉ ghi audit tại Service cho thay đổi thông tin nhân thân (hoặc khi không đổi quan hệ).
-        // Khi đổi quan hệ, trigger trg_doi_quan_he_au đã ghi audit_logs (UPDATE_RELATIONSHIP) & lich_su_doi_quan_he.
         if (nameChanged || !relationshipChanged) {
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("residentCode", resident.getResidentCode());
@@ -333,7 +344,7 @@ public class ResidentService {
             resident.getResidentCode(),
             resident.getFullName(),
             currentHousehold == null ? null : currentHousehold.getId(),
-            currentHousehold == null ? null : currentHousehold.getHouseholdCode(),
+            currentHousehold == null ? null : currentHousehold.getCode(),
             newRel
         );
     }
@@ -377,7 +388,7 @@ public class ResidentService {
         } else if (householdId != null && !fieldErrors.containsKey("moveInDate")) {
             if (moveInDate == null) {
                 fieldErrors.put("moveInDate", "Vui lòng nhập ngày bắt đầu cư trú (YYYY-MM-DD) khi gắn hộ cư trú chính.");
-            } else if (moveInDate.isAfter(LocalDate.now())) {
+            } else if (moveInDate.isAfter(LocalDate.now(VIETNAM_ZONE))) {
                 fieldErrors.put("moveInDate", "Ngày bắt đầu cư trú không được ở tương lai.");
             }
         }
@@ -515,9 +526,9 @@ public class ResidentService {
             return null;
         }
         try {
-            return LocalDate.parse(strVal.trim());
+            return LocalDate.parse(strVal.trim(), STRICT_DATE_FORMAT);
         } catch (DateTimeParseException ex) {
-            fieldErrors.put(field, "Ngày bắt đầu cư trú không đúng định dạng YYYY-MM-DD.");
+            fieldErrors.put(field, "Ngày bắt đầu cư trú không đúng định dạng hoặc ngày không hợp lệ (YYYY-MM-DD).");
             return null;
         }
     }

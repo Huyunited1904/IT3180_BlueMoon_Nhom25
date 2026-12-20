@@ -10,9 +10,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
 
-    Optional<Apartment> findByApartmentCode(String apartmentCode);
+    Optional<Apartment> findByCode(String code);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT a FROM Apartment a WHERE a.apartmentCode = :apartmentCode")
-    Optional<Apartment> findByApartmentCodeForUpdate(@Param("apartmentCode") String apartmentCode);
+    @Query("SELECT a FROM Apartment a WHERE a.code = :code")
+    Optional<Apartment> findByCodeForUpdate(@Param("code") String code);
 }

@@ -2,7 +2,6 @@ package com.bluemoon.backend.repository;
 
 import com.bluemoon.backend.dto.HouseholdResponse;
 import com.bluemoon.backend.entity.Household;
-import com.bluemoon.backend.entity.HouseholdStatus;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -15,9 +14,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface HouseholdRepository extends JpaRepository<Household, Long> {
 
-    boolean existsByHouseholdCode(String householdCode);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT h FROM Household h WHERE h.id = :id")
+    Optional<Household> findByIdForUpdate(@Param("id") Long id);
 
-    boolean existsByApartment_IdAndStatus(Long apartmentId, HouseholdStatus status);
+    boolean existsByCode(String code);
+
+    boolean existsByApartment_IdAndStatus(Long apartmentId, String status);
 
     @Query("""
         SELECT h FROM Household h
@@ -38,8 +41,8 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
         value = """
             SELECT new com.bluemoon.backend.dto.HouseholdResponse(
                 h.id,
-                h.householdCode,
-                a.apartmentCode,
+                h.code,
+                a.code,
                 headResident.fullName,
                 h.contactPhone,
                 a.area,
@@ -48,35 +51,37 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
             FROM Household h
             JOIN h.apartment a
             LEFT JOIN ResidenceHistory headRh
-                ON headRh.household = h
+                ON headRh.householdId = h.id
                 AND headRh.relationshipToHead = com.bluemoon.backend.entity.RelationshipToHead.CHU_HO
                 AND headRh.moveInDate <= :today
                 AND (headRh.moveOutDate IS NULL OR :today < headRh.moveOutDate)
-            LEFT JOIN headRh.resident headResident
-            WHERE (:apartmentCode IS NULL OR a.apartmentCode = :apartmentCode)
+            LEFT JOIN Resident headResident
+                ON headResident.id = headRh.residentId
+            WHERE (:apartmentCode IS NULL OR a.code = :apartmentCode)
               AND (:status IS NULL OR h.status = :status)
               AND (
                   :keyword IS NULL
-                  OR LOWER(h.householdCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                  OR LOWER(h.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
                   OR (headResident.fullName IS NOT NULL AND LOWER(headResident.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')))
               )
-            ORDER BY h.householdCode ASC, h.id ASC
+            ORDER BY h.code ASC, h.id ASC
             """,
         countQuery = """
             SELECT COUNT(h.id)
             FROM Household h
             JOIN h.apartment a
             LEFT JOIN ResidenceHistory headRh
-                ON headRh.household = h
+                ON headRh.householdId = h.id
                 AND headRh.relationshipToHead = com.bluemoon.backend.entity.RelationshipToHead.CHU_HO
                 AND headRh.moveInDate <= :today
                 AND (headRh.moveOutDate IS NULL OR :today < headRh.moveOutDate)
-            LEFT JOIN headRh.resident headResident
-            WHERE (:apartmentCode IS NULL OR a.apartmentCode = :apartmentCode)
+            LEFT JOIN Resident headResident
+                ON headResident.id = headRh.residentId
+            WHERE (:apartmentCode IS NULL OR a.code = :apartmentCode)
               AND (:status IS NULL OR h.status = :status)
               AND (
                   :keyword IS NULL
-                  OR LOWER(h.householdCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                  OR LOWER(h.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
                   OR (headResident.fullName IS NOT NULL AND LOWER(headResident.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')))
               )
             """
@@ -84,7 +89,7 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     Page<HouseholdResponse> searchHouseholds(
         @Param("keyword") String keyword,
         @Param("apartmentCode") String apartmentCode,
-        @Param("status") HouseholdStatus status,
+        @Param("status") String status,
         @Param("today") LocalDate today,
         Pageable pageable
     );

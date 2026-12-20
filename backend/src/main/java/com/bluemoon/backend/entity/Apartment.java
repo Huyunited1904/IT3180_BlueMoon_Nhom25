@@ -19,7 +19,7 @@ public class Apartment {
     private Long id;
 
     @Column(name = "ma_can_ho", nullable = false, unique = true, length = 30)
-    private String apartmentCode;
+    private String code;
 
     @Column(name = "toa_nha", length = 30)
     private String building;
@@ -36,16 +36,19 @@ public class Apartment {
     @Column(name = "tao_luc", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    public Apartment() {
+    }
+
     public Long getId() {
         return id;
     }
 
-    public String getApartmentCode() {
-        return apartmentCode;
+    public String getCode() {
+        return code;
     }
 
-    public void setApartmentCode(String apartmentCode) {
-        this.apartmentCode = apartmentCode;
+    public void setCode(String code) {
+        this.code = code;
     }
 
     public String getBuilding() {

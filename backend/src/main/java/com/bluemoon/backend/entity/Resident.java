@@ -45,6 +45,9 @@ public class Resident {
     @Column(name = "tao_luc", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    public Resident() {
+    }
+
     public Long getId() {
         return id;
     }

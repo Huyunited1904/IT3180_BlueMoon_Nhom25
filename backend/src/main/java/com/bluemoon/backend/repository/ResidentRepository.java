@@ -14,11 +14,11 @@ import org.springframework.data.repository.query.Param;
 
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
 
-    boolean existsByResidentCode(String residentCode);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Resident r WHERE r.id = :id")
     Optional<Resident> findByIdForUpdate(@Param("id") Long id);
+
+    boolean existsByResidentCode(String residentCode);
 
     @Query(
         value = """
@@ -27,15 +27,16 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
                 r.residentCode,
                 r.fullName,
                 hh.id,
-                hh.householdCode,
+                hh.code,
                 rh.relationshipToHead
             )
             FROM Resident r
             LEFT JOIN ResidenceHistory rh
-                ON rh.resident = r
+                ON rh.residentId = r.id
                 AND rh.moveInDate <= :today
                 AND (rh.moveOutDate IS NULL OR :today < rh.moveOutDate)
-            LEFT JOIN rh.household hh
+            LEFT JOIN Household hh
+                ON hh.id = rh.householdId
             WHERE (:householdId IS NULL OR hh.id = :householdId)
               AND (
                   :keyword IS NULL
@@ -48,10 +49,11 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
             SELECT COUNT(r.id)
             FROM Resident r
             LEFT JOIN ResidenceHistory rh
-                ON rh.resident = r
+                ON rh.residentId = r.id
                 AND rh.moveInDate <= :today
                 AND (rh.moveOutDate IS NULL OR :today < rh.moveOutDate)
-            LEFT JOIN rh.household hh
+            LEFT JOIN Household hh
+                ON hh.id = rh.householdId
             WHERE (:householdId IS NULL OR hh.id = :householdId)
               AND (
                   :keyword IS NULL
