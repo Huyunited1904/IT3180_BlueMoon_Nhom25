@@ -67,7 +67,7 @@ npm run dev
 | Hồ sơ cá nhân & Đổi mật khẩu (US-03) | `/profile` | **API thật** (`GET /api/users/me`, `PUT /api/users/me/password`) | Hiển thị vai trò & danh sách `permissions` từ backend |
 | Trang chính tổng quan (US-16) | `/dashboard` | **Mock Data** | Chờ backend triển khai API thống kê |
 | Hộ gia đình (US-04, US-15) | `/households` | **Mock Data** | Đã khớp seed `02_bluemoon_seed_mvp.sql` & hiển thị diện tích 2 chữ số thập phân; chờ backend triển khai API |
-| Cư dân & Biến động cư trú (US-05..07, US-15) | `/residents` | **Mock Data** | Đã khớp rule `—` vs `Chưa xác định`, `householdId` bắt buộc, `reason` ≤ 255 ký tự; chờ backend triển khai API |
+| Cư dân & Biến động cư trú (US-06, US-07, US-15) | `/residents` | **API thật** (`POST /api/residents/{id}/move-ins`, `move-outs`; `GET/POST/PUT /api/temporary-residences`; `GET /api/households/{id}/residence-history`, `/residents/{id}/residence-history`) | Đã nối đủ 3 chặng trên nhánh `feature/residence-history` (có `version` chống sửa đè `409 CONCURRENT_MODIFICATION`, tách quyền đọc `HOUSEHOLD_READ` vs ghi `RESIDENT_CHANGE_WRITE`) |
 | Khoản thu & Kỳ thu (US-08) | `/fees` (Tab Khoản thu, Kỳ thu) | **API thật** (`GET/POST /api/fees`, `GET/POST /api/fees/{feeId}/periods`) | Tạo mới chỉ hiện khi có quyền `FEE_CONFIG`; chọn khoản thu từ danh sách phân trang, khoản tự nguyện gửi `unitPrice=null`, `unit=null` |
 | Mẫu chứng từ (US-12, US-13) | `/fees` (Tab Mẫu chứng từ) | **Mock Data (có nhãn BẢN MẪU)** | Đã khớp `api-documents.md` (người thu, chữ ký, tiền bằng chữ, nhãn BẢN MẪU cả khi in); chờ backend triển khai API chứng từ |
 
@@ -107,6 +107,22 @@ npm run dev
 | `FEE-09` | `POST` trùng mã kỳ trong cùng khoản thu | `HTTP 409`, `code=PERIOD_CODE_ALREADY_EXISTS` | **ĐẠT** |
 | `FEE-10` | Phân quyền `qlcudan01` gọi `GET` & `POST /api/fees` | `HTTP 403 FORBIDDEN` cho cả `GET` và `POST` | **ĐẠT** |
 | `FEE-11` | Kỳ mới tạo hiển thị ngay qua `GET /api/fees/{feeId}/periods` | `HTTP 200`, tìm thấy `2027-01` ngay lập tức | **ĐẠT** |
+
+- **Kết quả kiểm thử API Cư trú thật trên `feature/residence-history` (`a9bc867`, 11/11 ĐẠT):**
+
+| Mã | Kịch bản kiểm thử | Kết quả thực tế | Trạng thái |
+|---|---|---|---|
+| `RES-01` | `POST /api/residents/3/move-ins` (US-06) | `HTTP 201`, `eventId=7` | **ĐẠT** |
+| `RES-02` | `POST /api/residents/2/move-outs` (US-06) | `HTTP 201`, `eventId=2` | **ĐẠT** |
+| `RES-03` | Chuyển hộ cùng ngày (`move-out` HD001 → `move-in` HD003) | `HTTP 201`, `eventId=8` | **ĐẠT** |
+| `RES-04` | `POST /api/temporary-residences` (US-07) | `HTTP 201`, trả đủ `CD001`/`HD001` & `version=0` | **ĐẠT** |
+| `RES-05` | `GET /api/temporary-residences` | `HTTP 200`, trả danh sách phân trang | **ĐẠT** |
+| `RES-06` | `GET /api/temporary-residences/{id}` | `HTTP 200`, `version=0` | **ĐẠT** |
+| `RES-07` | `PUT /api/temporary-residences/{id}` (`version=0`) | `HTTP 200`, `endDate=2026-12-14`, tăng `version=1` | **ĐẠT** |
+| `RES-08` | `PUT` bằng `version=0` cũ | `HTTP 409`, `code=CONCURRENT_MODIFICATION` | **ĐẠT** |
+| `RES-09` | `GET /api/residents/2/residence-history` | `HTTP 200`, `MOVE_IN@H3` xếp trên `MOVE_OUT@H1` cùng ngày | **ĐẠT** |
+| `RES-10` | `GET /api/households/1/residence-history` | `HTTP 200`, chứa sự kiện `TEMPORARY_ABSENCE` khớp `eventId` | **ĐẠT** |
+| `RES-11` | Phân quyền `thuphi01` (`HOUSEHOLD_READ` không có `RESIDENT_CHANGE_WRITE`) | `GET` trả `200`, `POST` tạm trú & chuyển đi trả `403 FORBIDDEN` | **ĐẠT** |
 
 ## 7. Các điểm còn chờ phía Backend để tích hợp tiếp (Mục 5)
 

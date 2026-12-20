@@ -49,7 +49,7 @@ export default function DashboardPage() {
             'RESIDENT_CHANGE_WRITE',
           ]) && (
             <Link to="/residents" className="btn">
-              Cư dân &amp; Biến động (Mock)
+              Cư dân &amp; Biến động (API thật)
             </Link>
           )}
           {hasAnyPermission([
