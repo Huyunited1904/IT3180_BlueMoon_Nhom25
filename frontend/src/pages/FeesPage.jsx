@@ -5,6 +5,10 @@ import {
   fetchFeePeriods,
   fetchFees,
 } from '../api/feeApi';
+import DocumentViewerPanel from '../components/finance/DocumentViewerPanel';
+import PaymentsPanel from '../components/finance/PaymentsPanel';
+import ReceivablesPanel from '../components/finance/ReceivablesPanel';
+import TransactionsPanel from '../components/finance/TransactionsPanel';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -240,8 +244,29 @@ export default function FeesPage() {
   const [periodSubmitSuccess, setPeriodSubmitSuccess] = useState('');
   const [periodSubmitting, setPeriodSubmitting] = useState(false);
 
-  // --- State: Tab Chứng từ mẫu ---
-  const [activeDoc, setActiveDoc] = useState('notice');
+  // --- State liên kết giữa các tab Tài chính ---
+  const [financeRefreshSignal, setFinanceRefreshSignal] = useState(0);
+  const [preselectedReceivable, setPreselectedReceivable] = useState(null);
+  const [docRequest, setDocRequest] = useState(null);
+
+  const bumpFinanceRefresh = useCallback(() => {
+    setFinanceRefreshSignal((n) => n + 1);
+  }, []);
+
+  const handleOpenNotice = useCallback((receivableId) => {
+    setDocRequest({ mode: 'notice', id: receivableId, ts: Date.now() });
+    setActiveTab('documents');
+  }, []);
+
+  const handleOpenReceipt = useCallback((transactionId) => {
+    setDocRequest({ mode: 'receipt', id: transactionId, ts: Date.now() });
+    setActiveTab('documents');
+  }, []);
+
+  const handleOpenMandatoryPay = useCallback((receivable) => {
+    setPreselectedReceivable({ ...receivable, _ts: Date.now() });
+    setActiveTab('payments');
+  }, []);
 
   const selectedFee =
     selectorFees.find((f) => String(f.id) === String(selectedFeeId)) || null;
@@ -650,16 +675,13 @@ export default function FeesPage() {
     setActiveTab('periods');
   }
 
-  const notice = MOCK_NOTICE;
-  const receipt = MOCK_RECEIPT;
-
   return (
     <div>
       {isMockAuth && (
         <div className="alert alert-warn no-print">
           <strong>Chế độ Mock Auth đang bật:</strong> Cần tắt{' '}
-          <code>VITE_AUTH_MODE=mock</code> và đăng nhập thật với backend nhánh{' '}
-          <code>feature/fee-queries</code> để gọi API khoản thu và kỳ thu.
+          <code>VITE_AUTH_MODE=mock</code> và đăng nhập thật với backend để gọi
+          các API tài chính.
         </div>
       )}
 
@@ -670,21 +692,42 @@ export default function FeesPage() {
             className={`btn ${activeTab === 'fees' ? 'btn-primary' : ''}`}
             onClick={() => setActiveTab('fees')}
           >
-            Khoản thu (API thật)
+            Khoản thu
           </button>
           <button
             type="button"
             className={`btn ${activeTab === 'periods' ? 'btn-primary' : ''}`}
             onClick={() => setActiveTab('periods')}
           >
-            Kỳ / Đợt thu (API thật)
+            Kỳ / Đợt thu
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'receivables' ? 'btn-primary' : ''}`}
+            onClick={() => setActiveTab('receivables')}
+          >
+            Khoản phải thu
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'payments' ? 'btn-primary' : ''}`}
+            onClick={() => setActiveTab('payments')}
+          >
+            Thu tiền &amp; Đóng góp
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'transactions' ? 'btn-primary' : ''}`}
+            onClick={() => setActiveTab('transactions')}
+          >
+            Giao dịch &amp; Hủy
           </button>
           <button
             type="button"
             className={`btn ${activeTab === 'documents' ? 'btn-primary' : ''}`}
             onClick={() => setActiveTab('documents')}
           >
-            Mẫu chứng từ (Mock)
+            Chứng từ
           </button>
         </div>
       </div>
@@ -1584,223 +1627,37 @@ export default function FeesPage() {
         </div>
       )}
 
-      {/* ==================== TAB 3: MẪU CHỨNG TỪ (MOCK) ==================== */}
+      {/* ==================== TAB 3: KHOẢN PHẢI THU (US-09) ==================== */}
+      {activeTab === 'receivables' && (
+        <ReceivablesPanel
+          refreshSignal={financeRefreshSignal}
+          onOpenNotice={handleOpenNotice}
+          onOpenMandatoryPay={handleOpenMandatoryPay}
+        />
+      )}
+
+      {/* ==================== TAB 4: THU TIỀN & ĐÓNG GÓP (US-10, US-11) ==================== */}
+      {activeTab === 'payments' && (
+        <PaymentsPanel
+          preselectedReceivable={preselectedReceivable}
+          refreshSignal={financeRefreshSignal}
+          onFinanceMutated={bumpFinanceRefresh}
+          onOpenReceipt={handleOpenReceipt}
+        />
+      )}
+
+      {/* ==================== TAB 5: GIAO DỊCH & HỦY (US-14) ==================== */}
+      {activeTab === 'transactions' && (
+        <TransactionsPanel
+          refreshSignal={financeRefreshSignal}
+          onFinanceMutated={bumpFinanceRefresh}
+          onOpenReceipt={handleOpenReceipt}
+        />
+      )}
+
+      {/* ==================== TAB 6: CHỨNG TỪ THẬT & MẪU (US-12, US-13) ==================== */}
       {activeTab === 'documents' && (
-        <div>
-          <div className="alert alert-warn no-print">
-            <strong>Dữ liệu giả lập (Mock Data — Chờ API chứng từ):</strong>{' '}
-            Minh họa mẫu xem trước &amp; in Thông báo thu tiền (US-12) và Biên
-            nhận thu tiền (US-13) khớp <code>docs/design/api-documents.md</code>
-            . In lại biên nhận chỉ gọi <code>GET</code>, không tạo giao dịch
-            mới.
-          </div>
-
-          <div className="card no-print">
-            <div className="btn-row">
-              <button
-                type="button"
-                className={`btn ${activeDoc === 'notice' ? 'btn-primary' : ''}`}
-                onClick={() => setActiveDoc('notice')}
-              >
-                Xem trước Thông báo thu tiền (US-12)
-              </button>
-              <button
-                type="button"
-                className={`btn ${activeDoc === 'receipt' ? 'btn-primary' : ''}`}
-                onClick={() => setActiveDoc('receipt')}
-              >
-                Xem trước Biên nhận thu tiền (US-13)
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => window.print()}
-              >
-                In chứng từ đang xem
-              </button>
-            </div>
-          </div>
-
-          {activeDoc === 'notice' ? (
-            <div className="doc-preview">
-              {notice.isSampleData && (
-                <div className="doc-sample-banner">
-                  BẢN MẪU — DỮ LIỆU GIẢ LẬP (KHÔNG CÓ GIÁ TRỊ THANH TOÁN)
-                </div>
-              )}
-
-              <div className="doc-header">
-                <div className="doc-issuer">{notice.issuer.name}</div>
-                <h2>THÔNG BÁO THU TIỀN</h2>
-                <p className="doc-subtitle">Kỳ thu: {notice.period.name}</p>
-              </div>
-
-              <div className="doc-meta-grid">
-                <div>
-                  <strong>Mã hộ:</strong> {notice.household.householdCode}
-                </div>
-                <div>
-                  <strong>Căn hộ:</strong> {notice.household.apartmentCode}
-                </div>
-                <div>
-                  <strong>Chủ hộ hiện tại:</strong>{' '}
-                  {notice.household.headOfHouseholdName || '—'}
-                </div>
-                <div>
-                  <strong>Hạn đóng:</strong> {notice.dueDate}
-                </div>
-                {notice.calculation.method === 'AREA_BASED' && (
-                  <div>
-                    <strong>Diện tích áp dụng:</strong>{' '}
-                    {areaFormatter.format(notice.calculation.areaApplied)} m²
-                  </div>
-                )}
-                <div>
-                  <strong>Thời điểm dựng thông báo:</strong>{' '}
-                  {notice.generatedAt}
-                </div>
-              </div>
-
-              <div className="table-responsive">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Khoản thu</th>
-                      <th>Cách tính</th>
-                      <th>Phải thu</th>
-                      <th>Đã đóng</th>
-                      <th>Còn thiếu</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>{notice.fee.name}</td>
-                      <td>
-                        {notice.calculation.method === 'AREA_BASED'
-                          ? `${areaFormatter.format(notice.calculation.areaApplied)} m² × ${formatVnd(notice.calculation.unitPriceApplied)}/m²`
-                          : `Mức cố định theo hộ (${formatVnd(notice.amountDue)})`}
-                      </td>
-                      <td>{formatVnd(notice.amountDue)}</td>
-                      <td>{formatVnd(notice.paidAmount)}</td>
-                      <td>
-                        <strong>{formatVnd(notice.remainingAmount)}</strong>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="signature-grid">
-                <div className="signature-box">
-                  <div className="signature-title">Đại diện hộ gia đình</div>
-                  <div className="signature-hint">(Ký, ghi rõ họ tên)</div>
-                </div>
-                <div className="signature-box">
-                  <div className="signature-title">Người lập thông báo</div>
-                  <div className="signature-hint">(Ký, ghi rõ họ tên)</div>
-                  <div className="signature-name">{notice.preparedBy}</div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="doc-preview">
-              {receipt.isSampleData && (
-                <div className="doc-sample-banner">
-                  BẢN MẪU — DỮ LIỆU GIẢ LẬP (KHÔNG CÓ GIÁ TRỊ CHỨNG TỪ)
-                </div>
-              )}
-
-              {receipt.transactionStatus === 'CANCELLED' && (
-                <div className="alert alert-danger">
-                  <strong>GIAO DỊCH ĐÃ HỦY</strong>
-                  {receipt.cancellation?.reason
-                    ? ` — Lý do: ${receipt.cancellation.reason}`
-                    : ''}
-                </div>
-              )}
-
-              <div className="doc-header">
-                <div className="doc-issuer">{receipt.issuer.name}</div>
-                <h2>BIÊN NHẬN THU TIỀN</h2>
-                <p className="doc-subtitle">
-                  Mã giao dịch: <strong>{receipt.transactionCode}</strong>
-                </p>
-              </div>
-
-              <div className="doc-meta-grid">
-                <div>
-                  <strong>Mã hộ:</strong> {receipt.household.householdCode}
-                </div>
-                <div>
-                  <strong>Căn hộ:</strong> {receipt.household.apartmentCode}
-                </div>
-                <div>
-                  <strong>Chủ hộ hiện tại:</strong>{' '}
-                  {receipt.household.headOfHouseholdName || '—'}
-                </div>
-                <div>
-                  <strong>Thời điểm thu:</strong> {receipt.collectedAt}
-                </div>
-                <div>
-                  <strong>Khoản thu:</strong> {receipt.fee.name} —{' '}
-                  {receipt.period.name}
-                </div>
-                <div>
-                  <strong>Hình thức thu:</strong>{' '}
-                  {formatPaymentMethod(receipt.paymentMethod)}
-                </div>
-                <div>
-                  <strong>Người thu tiền:</strong>{' '}
-                  {receipt.collectedBy.fullName} ({receipt.collectedBy.username})
-                </div>
-              </div>
-
-              <div className="doc-amount-box">
-                <div>
-                  <strong>Số tiền đã nộp lần này:</strong>{' '}
-                  <span className="doc-amount-highlight">
-                    {formatVnd(receipt.amount)}
-                  </span>
-                </div>
-                <div>
-                  <strong>Bằng chữ:</strong> <em>{receipt.amountInWords}</em>
-                </div>
-              </div>
-
-              {receipt.fee.type === 'MANDATORY' &&
-                receipt.receivableSummary && (
-                  <div className="doc-balance-note">
-                    <strong>
-                      Tình hình thanh toán tại thời điểm tra cứu (
-                      {receipt.receivableSummary.balanceAsOf}):
-                    </strong>{' '}
-                    Phải thu {formatVnd(receipt.receivableSummary.amountDue)} |
-                    Tổng đã thu hợp lệ{' '}
-                    {formatVnd(receipt.receivableSummary.paidAmount)} | Còn
-                    thiếu{' '}
-                    <strong>
-                      {formatVnd(receipt.receivableSummary.remainingAmount)}
-                    </strong>
-                    .
-                  </div>
-                )}
-
-              <div className="signature-grid">
-                <div className="signature-box">
-                  <div className="signature-title">Người nộp tiền</div>
-                  <div className="signature-hint">(Ký, ghi rõ họ tên)</div>
-                </div>
-                <div className="signature-box">
-                  <div className="signature-title">Người thu tiền</div>
-                  <div className="signature-hint">(Ký, ghi rõ họ tên)</div>
-                  <div className="signature-name">
-                    {receipt.collectedBy.fullName}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+        <DocumentViewerPanel initialRequest={docRequest} />
       )}
     </div>
   );

@@ -68,8 +68,7 @@ npm run dev
 | Trang chính tổng quan (US-16) | `/dashboard` | **Mock Data** | Chờ backend triển khai API thống kê |
 | Hộ gia đình (US-04, US-15) | `/households` | **Mock Data** | Đã khớp seed `02_bluemoon_seed_mvp.sql` & hiển thị diện tích 2 chữ số thập phân; chờ backend triển khai API |
 | Cư dân & Biến động cư trú (US-06, US-07, US-15) | `/residents` | **API thật** (`POST /api/residents/{id}/move-ins`, `move-outs`; `GET/POST/PUT /api/temporary-residences`; `GET /api/households/{id}/residence-history`, `/residents/{id}/residence-history`) | Đã nối đủ 3 chặng trên nhánh `feature/residence-history` (có `version` chống sửa đè `409 CONCURRENT_MODIFICATION`, tách quyền đọc `HOUSEHOLD_READ` vs ghi `RESIDENT_CHANGE_WRITE`) |
-| Khoản thu & Kỳ thu (US-08) | `/fees` (Tab Khoản thu, Kỳ thu) | **API thật** (`GET/POST /api/fees`, `GET/POST /api/fees/{feeId}/periods`) | Tạo mới chỉ hiện khi có quyền `FEE_CONFIG`; chọn khoản thu từ danh sách phân trang, khoản tự nguyện gửi `unitPrice=null`, `unit=null` |
-| Mẫu chứng từ (US-12, US-13) | `/fees` (Tab Mẫu chứng từ) | **Mock Data (có nhãn BẢN MẪU)** | Đã khớp `api-documents.md` (người thu, chữ ký, tiền bằng chữ, nhãn BẢN MẪU cả khi in); chờ backend triển khai API chứng từ |
+| Khoản thu, Kỳ thu, Phải thu, Ghi thu, Đóng góp tự nguyện, Hủy & Chứng từ (US-08..14) | `/fees` (6 tab) | **API thật** (`GET/POST /api/fees`, `periods`, `receivables`, `transactions`, `voluntary-contributions`, `cancellations`, `notice`, `receipt`) | Ghi thu chỉ nhận số nguyên đồng, giữ nguyên `requestId` (US-10) / header `Idempotency-Key` (US-11) khi retry; tự tải lại số dư sau thu/hủy; chứng từ thật ẩn nhãn `BẢN MẪU` |
 
 ## 6. Kết quả kiểm thử nối thật (React + Spring Boot `feature/auth-and-audit` + MySQL 8.0)
 
@@ -123,6 +122,25 @@ npm run dev
 | `RES-09` | `GET /api/residents/2/residence-history` | `HTTP 200`, `MOVE_IN@H3` xếp trên `MOVE_OUT@H1` cùng ngày | **ĐẠT** |
 | `RES-10` | `GET /api/households/1/residence-history` | `HTTP 200`, chứa sự kiện `TEMPORARY_ABSENCE` khớp `eventId` | **ĐẠT** |
 | `RES-11` | Phân quyền `thuphi01` (`HOUSEHOLD_READ` không có `RESIDENT_CHANGE_WRITE`) | `GET` trả `200`, `POST` tạm trú & chuyển đi trả `403 FORBIDDEN` | **ĐẠT** |
+
+- **Kết quả kiểm thử API Tài chính thật trên `feature/voluntary-contributions` (`752055c`) + `feature/financial-documents` (`bbad1e9`, 14/14 ĐẠT):**
+
+| Mã | Kịch bản kiểm thử | Kết quả thực tế | Trạng thái |
+|---|---|---|---|
+| `FIN-01` | `POST /api/receivables` (US-09 — lập phải thu `HD004`) | `HTTP 201`, `amountDue=800000` | **ĐẠT** |
+| `FIN-02` | `POST /api/transactions` (US-10 — thu nguyên đồng + `requestId`) | `HTTP 201`, tạo giao dịch thành công | **ĐẠT** |
+| `FIN-03` | Retry `POST /api/transactions` cùng `requestId` | `HTTP 200`, trả lại đúng giao dịch cũ, không tạo trùng | **ĐẠT** |
+| `FIN-04` | `POST /api/transactions` số lẻ `100.5` | `HTTP 400`, `fieldErrors.amount` yêu cầu số nguyên đồng | **ĐẠT** |
+| `FIN-05` | `POST /api/transactions/{id}/cancellations` (US-14) | `HTTP 201`, hủy giao dịch kèm lý do | **ĐẠT** |
+| `FIN-06` | `POST /api/voluntary-contributions` (US-11 — header `Idempotency-Key`) | `HTTP 201`, tạo giao dịch đóng góp tự nguyện | **ĐẠT** |
+| `FIN-07` | Retry `POST /api/voluntary-contributions` cùng `Idempotency-Key` | `HTTP 200`, trả lại đúng giao dịch cũ | **ĐẠT** |
+| `FIN-08` | `GET /api/voluntary-contributions` & `/{id}` | `HTTP 200`, trả đủ `householdCode` & `collectedBy.fullName` | **ĐẠT** |
+| `FIN-09` | Dùng lại `Idempotency-Key` cho số tiền khác | `HTTP 409`, `code=IDEMPOTENCY_KEY_CONFLICT` | **ĐẠT** |
+| `DOC-01` | `GET /api/receivables` sau khi hủy giao dịch | `HTTP 200`, số dư `HD004` hoàn lại đúng `800.000` | **ĐẠT** |
+| `DOC-02` | `GET /api/transactions` | `HTTP 200`, có đủ giao dịch bắt buộc & tự nguyện | **ĐẠT** |
+| `DOC-03` | `GET /api/receivables/{id}/notice` (US-12) | `HTTP 200`, `PAYMENT_NOTICE`, `remainingAmount=800000` | **ĐẠT** |
+| `DOC-04` | `GET /api/transactions/{volId}/receipt` (US-13 tự nguyện) | `HTTP 200`, có `amountInWords` và `collectedBy.fullName` | **ĐẠT** |
+| `DOC-05` | `GET /api/transactions/{mandTxId}/receipt` (đã hủy) | `HTTP 200`, `transactionStatus=CANCELLED` kèm lý do hủy | **ĐẠT** |
 
 ## 7. Các điểm còn chờ phía Backend để tích hợp tiếp (Mục 5)
 
