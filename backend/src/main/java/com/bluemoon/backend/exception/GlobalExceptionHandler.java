@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -34,6 +35,17 @@ public class GlobalExceptionHandler {
         }
         return ResponseEntity.badRequest()
             .body(ApiErrorResponse.of("VALIDATION_ERROR", "Vui lòng kiểm tra thông tin đã nhập.", fieldErrors));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String paramName = ex.getName() == null ? "param" : ex.getName();
+        return ResponseEntity.badRequest()
+            .body(ApiErrorResponse.of(
+                "VALIDATION_ERROR",
+                "Tham số truy vấn hoặc đường dẫn không đúng định dạng.",
+                Map.of(paramName, "Giá trị của '" + paramName + "' không đúng định dạng yêu cầu.")
+            ));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
