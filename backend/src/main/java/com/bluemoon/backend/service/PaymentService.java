@@ -283,7 +283,8 @@ public class PaymentService {
                 : existing.getReceivable().getId();
 
         boolean matches =
-            Objects.equals(
+            existingReceivableId != null
+            && Objects.equals(
                 existingReceivableId,
                 request.receivableId()
             )
