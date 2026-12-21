@@ -1,6 +1,10 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.dto.FeePage;
+import com.bluemoon.backend.exception.ApiException;
+import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
+import java.math.BigDecimal;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -112,5 +116,94 @@ public class FinancialQueries {
         Object when = row.remove("cancelledAt");
         Object reason = row.remove("reason");
         row.put("cancellation", when == null ? null : new Cancellation(vietnamTime(when), canceller, reason));
+    }
+
+    @Value("${bluemoon.documents.issuer:Ban quản trị chung cư BlueMoon}")
+    private String issuer;
+
+    record Household(Object id, Object householdCode, Object apartmentCode, Object headOfHouseholdName) {}
+    record FeeInfo(Object id, Object name, Object type) {}
+    record Period(Object id, Object code, Object name) {}
+    record Calculation(Object method, Object areaApplied, Object unitPriceApplied, Object unit) {}
+    record Balance(Object receivableId, Object amountDue, Object paidAmount, Object remainingAmount,
+                   OffsetDateTime balanceAsOf) {}
+
+    private static ApiException inconsistent() {
+        return new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "DOCUMENT_DATA_INCONSISTENT",
+                "Dữ liệu chứng từ chưa nhất quán. Vui lòng kiểm tra lại.");
+    }
+
+    private Map<String,Object> document(long id, boolean payment, OffsetDateTime now) {
+        String source = payment ? TRANSACTIONS : RECEIVABLES;
+        var args = Map.of("id", id, "today", now.toLocalDate().toString());
+        var rows = jdbc.queryForList("select * from (" + source + ") d where d.id=:id", args);
+        if (rows.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND,
+                    payment ? "TRANSACTION_NOT_FOUND" : "RECEIVABLE_NOT_FOUND",
+                    payment ? "Không tìm thấy giao dịch." : "Không tìm thấy khoản phải thu.");
+        }
+        var row = rows.get(0);
+        normalize(row, payment);
+        var result = new LinkedHashMap<String,Object>();
+        result.put("documentType", payment ? "PAYMENT_RECEIPT" : "PAYMENT_NOTICE");
+        result.put("generatedAt", now);
+        result.put("issuer", Map.of("name", issuer));
+        Object head = row.get("headOfHouseholdName");
+        if (payment) {
+            head = jdbc.queryForObject("select " + HEAD + " from ho_gia_dinh h where h.id_ho=:householdId",
+                    Map.of("householdId", row.get("householdId"), "today", now.toLocalDate().toString()), String.class);
+        }
+        result.put("household", new Household(row.get("householdId"), row.get("householdCode"),
+                row.get("apartmentCode"), head));
+        result.put("fee", new FeeInfo(row.get("feeId"), row.get("feeName"), payment ? row.get("feeType") : "MANDATORY"));
+        var period = jdbc.queryForMap("select ma_ky_thu, don_vi_tinh from ky_thu where id_ky_thu=:periodId", row);
+        result.put("period", new Period(row.get("periodId"), period.get("ma_ky_thu"), row.get("periodName")));
+        result.put("currency","VND");
+        if (payment) {
+            result.put("transactionId", id);
+            result.put("transactionStatus", row.get("status"));
+            for (String key : List.of("transactionCode","amount","paymentMethod","referenceCode",
+                    "collectedAt","collectedBy","note","cancellation")) result.put(key, row.get(key));
+            try {
+                result.put("amountInWords", VietnameseMoney.read((BigDecimal) row.get("amount")));
+            } catch (ArithmeticException ex) {
+                throw inconsistent();
+            }
+            result.put("receivableSummary", balance(row, now));
+        } else {
+            result.put("receivableId", id);
+            result.put("calculation", new Calculation(row.get("calculationMethod"), row.get("areaApplied"),
+                    row.get("unitPriceApplied"), period.get("don_vi_tinh")));
+            for (String key : List.of("amountDue","paidAmount","remainingAmount","dueDate",
+                    "paymentStatus","isOverdue")) result.put(key, row.get(key));
+        }
+        return result;
+    }
+
+    private Balance balance(Map<String,Object> row, OffsetDateTime now) {
+        if ("VOLUNTARY".equals(row.get("feeType"))) {
+            if (row.get("receivableId") != null) throw inconsistent();
+            return null;
+        }
+        var balances = jdbc.queryForList("""
+            select so_tien_phai_thu, so_tien_da_thu, so_tien_con_thieu
+            from v_tong_hop_khoan_phai_thu
+            where id_khoan_phai_thu=:receivableId and id_ho=:householdId
+              and id_khoan_thu=:feeId and id_ky_thu=:periodId
+            """, row);
+        if (balances.size() != 1) throw inconsistent();
+        var b = balances.get(0);
+        return new Balance(row.get("receivableId"), b.get("so_tien_phai_thu"),
+                b.get("so_tien_da_thu"), b.get("so_tien_con_thieu"), now);
+    }
+
+    public Map<String,Object> notice(String id) {
+        return document(FinanceFilter.number("receivableId", id, 1, Long.MAX_VALUE),
+                false, OffsetDateTime.now(VIETNAM));
+    }
+
+    public Map<String,Object> receipt(String id) {
+        return document(FinanceFilter.number("transactionId", id, 1, Long.MAX_VALUE),
+                true, OffsetDateTime.now(VIETNAM));
     }
 }
