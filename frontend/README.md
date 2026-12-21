@@ -65,10 +65,11 @@ npm run dev
 | Kiểm tra kết nối Health | `/api-test` | **API thật** (`GET /api/health`) | Kiểm tra chặt `status === "UP"` và `database === "UP"`, hỗ trợ timeout & hủy request |
 | Đăng nhập / Đăng xuất / Phiên / CSRF | `/login`, `AuthContext` | **API thật** (`GET /api/auth/csrf`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/users/me`) | Có thể tạm đặt `VITE_AUTH_MODE=mock` nếu chỉ muốn xem bố cục khi chưa bật backend |
 | Hồ sơ cá nhân & Đổi mật khẩu (US-03) | `/profile` | **API thật** (`GET /api/users/me`, `PUT /api/users/me/password`) | Hiển thị vai trò & danh sách `permissions` từ backend |
-| Trang chính tổng quan (US-16) | `/dashboard` | **Mock Data** | Chờ backend triển khai API thống kê |
-| Hộ gia đình (US-04, US-15) | `/households` | **Mock Data** | Đã khớp seed `02_bluemoon_seed_mvp.sql` & hiển thị diện tích 2 chữ số thập phân; chờ backend triển khai API |
-| Cư dân & Biến động cư trú (US-06, US-07, US-15) | `/residents` | **API thật** (`POST /api/residents/{id}/move-ins`, `move-outs`; `GET/POST/PUT /api/temporary-residences`; `GET /api/households/{id}/residence-history`, `/residents/{id}/residence-history`) | Đã nối đủ 3 chặng trên nhánh `feature/residence-history` (có `version` chống sửa đè `409 CONCURRENT_MODIFICATION`, tách quyền đọc `HOUSEHOLD_READ` vs ghi `RESIDENT_CHANGE_WRITE`) |
-| Khoản thu, Kỳ thu, Phải thu, Ghi thu, Đóng góp tự nguyện, Hủy & Chứng từ (US-08..14) | `/fees` (6 tab) | **API thật** (`GET/POST /api/fees`, `periods`, `receivables`, `transactions`, `voluntary-contributions`, `cancellations`, `notice`, `receipt`) | Ghi thu chỉ nhận số nguyên đồng, giữ nguyên `requestId` (US-10) / header `Idempotency-Key` (US-11) khi retry; tự tải lại số dư sau thu/hủy; chứng từ thật ẩn nhãn `BẢN MẪU` |
+| Trang chính & Thống kê tài chính (US-16) | `/dashboard` | **API thật** (`GET /api/financial-statistics`) | Yêu cầu quyền `REPORT_VIEW`; tách riêng Phí bắt buộc & Đóng góp tự nguyện, lọc theo hộ/khoản thu/kỳ thu; không hiển thị số giả làm dữ liệu thật |
+| Cấp tài khoản nội bộ — Admin (US-01) | `/users` | **API thật** (`POST /api/users`) | Chỉ hiển thị & cho phép với quyền `USER_MANAGE` |
+| Hộ gia đình (US-04, US-15) | `/households` | **API thật** (`GET/POST/PUT /api/households`, `GET /api/households/{id}`) | Danh sách phân trang, chi tiết kèm thành viên, tạo/sửa hộ, giữ 2 chữ số thập phân cho diện tích |
+| Cư dân & Biến động cư trú (US-05, US-06, US-07, US-15) | `/residents` | **API thật** (`GET/POST/PUT /api/residents`, `move-ins`/`move-outs`, `temporary-residences`, `residence-history`) | Đủ 4 tab; chọn hộ/cư dân từ API tìm kiếm & tải thêm trang (không dùng ID mặc định `1`); có `version` chống sửa đè `409 CONCURRENT_MODIFICATION` |
+| Khoản thu, Kỳ thu, Phải thu, Ghi thu, Đóng góp tự nguyện, Hủy & Chứng từ (US-08..14) | `/fees` (6 tab) | **API thật** (`GET/POST /api/fees`, `periods`, `receivables`, `transactions`, `voluntary-contributions`, `cancellations`, `notice`, `receipt`) | Ghi thu chỉ nhận số nguyên đồng, khóa chống tạo khóa mới khi giao dịch trước chưa rõ kết quả; dropdown khoản/kỳ có tìm kiếm, tải thêm trang, đổi khoản xóa kỳ ngay; chứng từ thật ẩn nhãn `BẢN MẪU` |
 
 ## 6. Kết quả kiểm thử nối thật (React + Spring Boot `feature/auth-and-audit` + MySQL 8.0)
 
@@ -141,6 +142,22 @@ npm run dev
 | `DOC-03` | `GET /api/receivables/{id}/notice` (US-12) | `HTTP 200`, `PAYMENT_NOTICE`, `remainingAmount=800000` | **ĐẠT** |
 | `DOC-04` | `GET /api/transactions/{volId}/receipt` (US-13 tự nguyện) | `HTTP 200`, có `amountInWords` và `collectedBy.fullName` | **ĐẠT** |
 | `DOC-05` | `GET /api/transactions/{mandTxId}/receipt` (đã hủy) | `HTTP 200`, `transactionStatus=CANCELLED` kèm lý do hủy | **ĐẠT** |
+
+- **Kết quả kiểm thử trọn luồng trên `feature/households-and-residents` (`a20874b`) & `feature/us11-integration` (`6e6c0f6`, 11/11 ĐẠT):**
+
+| Mã | Luồng kiểm thử trọn vẹn | Kết quả thực tế | Trạng thái |
+|---|---|---|---|
+| `E2E-A1` | US-01 `POST /api/users` (`admin` 201, `qlcudan01` 403) | `admin=201`, `qlcudan01=403` | **ĐẠT** |
+| `E2E-A2` | US-04 Hộ gia đình (`POST` → `PUT` → `GET` chi tiết & danh sách) | `create=201`, `update=200`, `area=72.5` | **ĐẠT** |
+| `E2E-A3` | US-05 Cư dân (tạo chưa có hộ, tạo chủ hộ, sửa, chi tiết) | `cd007=201`, `cd008=201`, `detailHh=HD005` | **ĐẠT** |
+| `E2E-A4` | Luồng Hộ mới → Cư dân → Move-in → Tạm vắng → Lịch sử | `mvIn=201`, `tmp=201`, `histCount=3` | **ĐẠT** |
+| `E2E-B1` | `GET /api/fees` & `GET /api/fees/1/periods` | `fees=2`, `periods=2` | **ĐẠT** |
+| `E2E-B2` | `POST /api/receivables` (US-09) | `HTTP 201`, `amountDue=800000` | **ĐẠT** |
+| `E2E-B3` | `POST /api/transactions` + retry cùng `requestId` | `create=201`, `retry=200`, cùng `txId=5` | **ĐẠT** |
+| `E2E-B4` | `GET /api/transactions/{id}/receipt` (US-13) | `HTTP 200`, `remaining=500000`, có `amountInWords` | **ĐẠT** |
+| `E2E-B5` | `GET /api/financial-statistics?householdId=4` sau thu (US-16) | `due=800000`, `paid=300000`, `rem=500000` | **ĐẠT** |
+| `E2E-B6` | Hủy giao dịch US-14 → số dư US-16 khôi phục | `cancel=201`, `paid=0`, `rem=800000` | **ĐẠT** |
+| `E2E-B7` | Đóng góp tự nguyện US-11 → US-16 tách riêng | `vol=150000`, `mandPaid=0` | **ĐẠT** |
 
 ## 7. Các điểm còn chờ phía Backend để tích hợp tiếp (Mục 5)
 

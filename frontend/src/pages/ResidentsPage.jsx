@@ -9,6 +9,8 @@ import {
   recordMoveOut,
   updateTemporaryResidence,
 } from '../api/residencyApi';
+import { HouseholdSelect, ResidentSelect } from '../components/EntitySelectors';
+import ResidentProfilesPanel from '../components/residency/ResidentProfilesPanel';
 import { useAuth } from '../context/AuthContext';
 
 const TEMPORARY_EVENT_TYPES = new Set([
@@ -56,9 +58,9 @@ export default function ResidentsPage() {
   const canRead = hasAnyPermission(['HOUSEHOLD_READ']);
   const canWrite = hasAnyPermission(['RESIDENT_CHANGE_WRITE']);
 
-  const [activeTab, setActiveTab] = useState('temporary');
+  const [activeTab, setActiveTab] = useState('profiles');
 
-  // ==================== TAB 1: TẠM TRÚ / TẠM VẮNG (US-07) ====================
+  // ==================== TAB 2: TẠM TRÚ / TẠM VẮNG (US-07) ====================
   const [tempFilterInputs, setTempFilterInputs] = useState({
     residentId: '',
     householdId: '',
@@ -86,10 +88,10 @@ export default function ResidentsPage() {
   const [tempError, setTempError] = useState('');
   const tempAbortRef = useRef(null);
 
-  // Form tạo tạm trú/tạm vắng
+  // Form tạo tạm trú/tạm vắng (không còn mặc định ID 1)
   const [tempForm, setTempForm] = useState({
-    residentId: '1',
-    householdId: '1',
+    residentId: '',
+    householdId: '',
     recordType: 'TEMPORARY_ABSENCE',
     startDate: '',
     endDate: '',
@@ -116,11 +118,11 @@ export default function ResidentsPage() {
   const [editConflict, setEditConflict] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
 
-  // ==================== TAB 2: CHUYỂN ĐẾN / CHUYỂN ĐI (US-06) ====================
+  // ==================== TAB 3: CHUYỂN ĐẾN / CHUYỂN ĐI (US-06) ====================
   const [moveMode, setMoveMode] = useState('move-in');
   const [moveForm, setMoveForm] = useState({
-    residentId: '3',
-    householdId: '3',
+    residentId: '',
+    householdId: '',
     effectiveDate: '',
     relationshipToHead: 'CON',
     note: '',
@@ -131,9 +133,9 @@ export default function ResidentsPage() {
   const [lastMovedResidentId, setLastMovedResidentId] = useState('');
   const [moveSubmitting, setMoveSubmitting] = useState(false);
 
-  // ==================== TAB 3: LỊCH SỬ BIẾN ĐỘNG CƯ TRÚ (US-15) ====================
+  // ==================== TAB 4: LỊCH SỬ BIẾN ĐỘNG CƯ TRÚ (US-15) ====================
   const [historyScope, setHistoryScope] = useState('household');
-  const [historyTargetInput, setHistoryTargetInput] = useState('1');
+  const [historyTargetInput, setHistoryTargetInput] = useState('');
   const [historyFilterInputs, setHistoryFilterInputs] = useState({
     eventType: '',
     fromDate: '',
@@ -141,7 +143,7 @@ export default function ResidentsPage() {
   });
   const [historyQuery, setHistoryQuery] = useState({
     scope: 'household',
-    targetId: '1',
+    targetId: '',
     eventType: '',
     fromDate: '',
     toDate: '',
@@ -159,7 +161,6 @@ export default function ResidentsPage() {
   const [historyError, setHistoryError] = useState('');
   const historyAbortRef = useRef(null);
 
-  // --- Load danh sách tạm trú/tạm vắng ---
   const loadTemporaryList = useCallback(async () => {
     if (!canRead) return;
     if (tempAbortRef.current) tempAbortRef.current.abort();
@@ -193,15 +194,25 @@ export default function ResidentsPage() {
   }, [canRead, tempFilters]);
 
   useEffect(() => {
-    loadTemporaryList();
+    if (activeTab === 'temporary') {
+      loadTemporaryList();
+    }
     return () => {
       if (tempAbortRef.current) tempAbortRef.current.abort();
     };
-  }, [loadTemporaryList]);
+  }, [activeTab, loadTemporaryList]);
 
-  // --- Load lịch sử biến động cư trú ---
   const loadHistory = useCallback(async () => {
-    if (!canRead || !isPositiveIntString(historyQuery.targetId)) return;
+    if (!canRead || !isPositiveIntString(historyQuery.targetId)) {
+      setHistoryPageData({
+        items: [],
+        page: 0,
+        size: historyQuery.size,
+        totalElements: 0,
+        totalPages: 0,
+      });
+      return;
+    }
     if (historyAbortRef.current) historyAbortRef.current.abort();
     const controller = new AbortController();
     historyAbortRef.current = controller;
@@ -252,13 +263,14 @@ export default function ResidentsPage() {
   }, [canRead, historyQuery]);
 
   useEffect(() => {
-    loadHistory();
+    if (activeTab === 'history') {
+      loadHistory();
+    }
     return () => {
       if (historyAbortRef.current) historyAbortRef.current.abort();
     };
-  }, [loadHistory]);
+  }, [activeTab, loadHistory]);
 
-  // --- Mở chi tiết & form sửa tạm trú/tạm vắng (GET /api/temporary-residences/{id}) ---
   const openEditRegistration = useCallback(async (registrationId) => {
     setActiveTab('temporary');
     setEditLoading(true);
@@ -285,7 +297,22 @@ export default function ResidentsPage() {
     }
   }, []);
 
-  // --- Tạo tạm trú/tạm vắng (POST /api/temporary-residences) ---
+  const openHistoryForResident = useCallback((residentId) => {
+    const idStr = String(residentId);
+    setHistoryScope('resident');
+    setHistoryTargetInput(idStr);
+    setHistoryQuery({
+      scope: 'resident',
+      targetId: idStr,
+      eventType: '',
+      fromDate: '',
+      toDate: '',
+      page: 0,
+      size: 10,
+    });
+    setActiveTab('history');
+  }, []);
+
   async function handleCreateTemporary(event) {
     event.preventDefault();
     setTempSubmitError('');
@@ -293,15 +320,19 @@ export default function ResidentsPage() {
 
     const errors = {};
     if (!isPositiveIntString(tempForm.residentId)) {
-      errors.residentId = 'Vui lòng nhập ID cư dân hợp lệ (số nguyên > 0).';
+      errors.residentId = 'Vui lòng chọn cư dân.';
     }
     if (!isPositiveIntString(tempForm.householdId)) {
-      errors.householdId = 'Vui lòng nhập ID hộ hợp lệ (số nguyên > 0).';
+      errors.householdId = 'Vui lòng chọn hộ gia đình liên quan.';
     }
     if (!tempForm.startDate) {
       errors.startDate = 'Ngày bắt đầu không được để trống.';
     }
-    if (tempForm.endDate && tempForm.startDate && tempForm.endDate < tempForm.startDate) {
+    if (
+      tempForm.endDate &&
+      tempForm.startDate &&
+      tempForm.endDate < tempForm.startDate
+    ) {
       errors.endDate = 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.';
     }
     if (tempForm.locationAddress.trim().length > 255) {
@@ -332,7 +363,7 @@ export default function ResidentsPage() {
       }));
       setTempFieldErrors({});
       setTempFilters((prev) => ({ ...prev, page: 0 }));
-      await Promise.all([loadTemporaryList(), loadHistory()]);
+      await loadTemporaryList();
     } catch (err) {
       setTempFieldErrors(err?.fieldErrors || {});
       setTempSubmitError(
@@ -343,7 +374,6 @@ export default function ResidentsPage() {
     }
   }
 
-  // --- Cập nhật tạm trú/tạm vắng (PUT /api/temporary-residences/{id} kèm version) ---
   async function handleUpdateTemporary(event) {
     event.preventDefault();
     if (!editDetail) return;
@@ -387,7 +417,7 @@ export default function ResidentsPage() {
       setEditSubmitSuccess(
         `Đã cập nhật đăng ký #${data?.id} thành công (phiên bản mới: v${data?.version}).`
       );
-      await Promise.all([loadTemporaryList(), loadHistory()]);
+      await loadTemporaryList();
     } catch (err) {
       setEditFieldErrors(err?.fieldErrors || {});
       if (err?.status === 409 && err?.code === 'CONCURRENT_MODIFICATION') {
@@ -404,7 +434,6 @@ export default function ResidentsPage() {
     }
   }
 
-  // --- Ghi nhận chuyển đến / chuyển đi (US-06) ---
   async function handleRecordMovement(event) {
     event.preventDefault();
     setMoveSubmitError('');
@@ -412,10 +441,10 @@ export default function ResidentsPage() {
 
     const errors = {};
     if (!isPositiveIntString(moveForm.residentId)) {
-      errors.residentId = 'Vui lòng nhập ID cư dân hợp lệ (số nguyên > 0).';
+      errors.residentId = 'Vui lòng chọn cư dân.';
     }
     if (!isPositiveIntString(moveForm.householdId)) {
-      errors.householdId = 'Vui lòng nhập ID hộ hợp lệ (số nguyên > 0).';
+      errors.householdId = 'Vui lòng chọn hộ gia đình liên quan.';
     }
     if (!moveForm.effectiveDate) {
       errors.effectiveDate = 'Ngày hiệu lực không được để trống.';
@@ -451,11 +480,10 @@ export default function ResidentsPage() {
 
       setLastMovedResidentId(String(data?.residentId || moveForm.residentId));
       setMoveSubmitSuccess(
-        `Đã ghi nhận ${formatEventTypeLabel(data?.eventType)} thành công (eventId #${data?.eventId}, cư dân #${data?.residentId}, hộ #${data?.householdId}, ngày hiệu lực ${data?.effectiveDate}).`
+        `Đã ghi nhận ${formatEventTypeLabel(data?.eventType)} thành công (eventId #${data?.eventId}, ngày hiệu lực ${data?.effectiveDate}).`
       );
       setMoveFieldErrors({});
       setMoveForm((prev) => ({ ...prev, note: '' }));
-      await loadHistory();
     } catch (err) {
       setMoveFieldErrors(err?.fieldErrors || {});
       setMoveSubmitError(
@@ -472,7 +500,8 @@ export default function ResidentsPage() {
         <div className="alert alert-warn">
           <strong>Chế độ Mock Auth đang bật:</strong> Cần tắt{' '}
           <code>VITE_AUTH_MODE=mock</code> và đăng nhập thật với backend nhánh{' '}
-          <code>feature/residence-history</code> để gọi các API cư trú.
+          <code>feature/households-and-residents</code> để gọi API cư dân và
+          biến động cư trú.
         </div>
       )}
 
@@ -480,10 +509,10 @@ export default function ResidentsPage() {
         <div className="btn-row">
           <button
             type="button"
-            className={`btn ${activeTab === 'temporary' ? 'btn-primary' : ''}`}
-            onClick={() => setActiveTab('temporary')}
+            className={`btn ${activeTab === 'profiles' ? 'btn-primary' : ''}`}
+            onClick={() => setActiveTab('profiles')}
           >
-            Tạm trú / Tạm vắng (US-07)
+            Hồ sơ cư dân (US-05)
           </button>
           <button
             type="button"
@@ -491,6 +520,13 @@ export default function ResidentsPage() {
             onClick={() => setActiveTab('movements')}
           >
             Chuyển đến / Chuyển đi (US-06)
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'temporary' ? 'btn-primary' : ''}`}
+            onClick={() => setActiveTab('temporary')}
+          >
+            Tạm trú / Tạm vắng (US-07)
           </button>
           <button
             type="button"
@@ -502,7 +538,14 @@ export default function ResidentsPage() {
         </div>
       </div>
 
-      {/* ==================== TAB 1: TẠM TRÚ / TẠM VẮNG (US-07) ==================== */}
+      {/* ==================== TAB 1: HỒ SƠ CƯ DÂN (US-05) ==================== */}
+      {activeTab === 'profiles' && (
+        <ResidentProfilesPanel
+          onOpenHistoryForResident={openHistoryForResident}
+        />
+      )}
+
+      {/* ==================== TAB 2: TẠM TRÚ / TẠM VẮNG (US-07) ==================== */}
       {activeTab === 'temporary' && (
         <div>
           {(editLoading || editLoadError || editDetail) && (
@@ -536,12 +579,11 @@ export default function ResidentsPage() {
                   <div className="doc-meta-grid" style={{ marginBottom: 14 }}>
                     <div>
                       <strong>Cư dân:</strong> {editDetail.residentCode} —{' '}
-                      {editDetail.residentFullName} (ID: {editDetail.residentId})
+                      {editDetail.residentFullName}
                     </div>
                     <div>
                       <strong>Hộ liên quan:</strong> {editDetail.householdCode} —
-                      Căn hộ {editDetail.apartmentCode} (ID:{' '}
-                      {editDetail.householdId})
+                      Căn hộ {editDetail.apartmentCode}
                     </div>
                     <div>
                       <strong>Loại đăng ký:</strong>{' '}
@@ -679,11 +721,6 @@ export default function ResidentsPage() {
           {canWrite ? (
             <div className="card">
               <h3>Tạo đăng ký Tạm trú / Tạm vắng (POST /api/temporary-residences)</h3>
-              <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-                Nhập ID cư dân và ID hộ từ dữ liệu hệ thống (seed mẫu: Cư dân{' '}
-                <code>1..6</code>, Hộ <code>1, 3, 4</code> — sẽ nối dropdown khi
-                backend hoàn thiện danh sách hộ/cư dân).
-              </p>
 
               {tempSubmitSuccess && (
                 <div className="alert alert-success">{tempSubmitSuccess}</div>
@@ -694,49 +731,35 @@ export default function ResidentsPage() {
 
               <form onSubmit={handleCreateTemporary} noValidate>
                 <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="tr-res-id">ID Cư dân *</label>
-                    <input
-                      id="tr-res-id"
-                      type="number"
-                      min="1"
-                      value={tempForm.residentId}
-                      onChange={(e) =>
-                        setTempForm((prev) => ({
-                          ...prev,
-                          residentId: e.target.value,
-                        }))
-                      }
-                      disabled={tempSubmitting}
-                    />
-                    {tempFieldErrors.residentId && (
-                      <span className="field-error">
-                        {tempFieldErrors.residentId}
-                      </span>
-                    )}
-                  </div>
+                  <ResidentSelect
+                    id="tr-res-sel"
+                    label="Cư dân"
+                    required
+                    value={tempForm.residentId}
+                    onChange={(val, item) =>
+                      setTempForm((prev) => ({
+                        ...prev,
+                        residentId: val,
+                        householdId:
+                          prev.householdId ||
+                          (item?.householdId ? String(item.householdId) : ''),
+                      }))
+                    }
+                    disabled={tempSubmitting}
+                    error={tempFieldErrors.residentId}
+                  />
 
-                  <div className="field">
-                    <label htmlFor="tr-hh-id">ID Hộ liên quan *</label>
-                    <input
-                      id="tr-hh-id"
-                      type="number"
-                      min="1"
-                      value={tempForm.householdId}
-                      onChange={(e) =>
-                        setTempForm((prev) => ({
-                          ...prev,
-                          householdId: e.target.value,
-                        }))
-                      }
-                      disabled={tempSubmitting}
-                    />
-                    {tempFieldErrors.householdId && (
-                      <span className="field-error">
-                        {tempFieldErrors.householdId}
-                      </span>
-                    )}
-                  </div>
+                  <HouseholdSelect
+                    id="tr-hh-sel"
+                    label="Hộ gia đình liên quan"
+                    required
+                    value={tempForm.householdId}
+                    onChange={(val) =>
+                      setTempForm((prev) => ({ ...prev, householdId: val }))
+                    }
+                    disabled={tempSubmitting}
+                    error={tempFieldErrors.householdId}
+                  />
 
                   <div className="field">
                     <label htmlFor="tr-type">Loại đăng ký *</label>
@@ -889,38 +912,24 @@ export default function ResidentsPage() {
                 });
               }}
             >
-              <div className="field">
-                <label htmlFor="tf-res">ID Cư dân</label>
-                <input
-                  id="tf-res"
-                  type="number"
-                  min="1"
-                  value={tempFilterInputs.residentId}
-                  onChange={(e) =>
-                    setTempFilterInputs((prev) => ({
-                      ...prev,
-                      residentId: e.target.value,
-                    }))
-                  }
-                  placeholder="Tất cả"
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="tf-hh">ID Hộ</label>
-                <input
-                  id="tf-hh"
-                  type="number"
-                  min="1"
-                  value={tempFilterInputs.householdId}
-                  onChange={(e) =>
-                    setTempFilterInputs((prev) => ({
-                      ...prev,
-                      householdId: e.target.value,
-                    }))
-                  }
-                  placeholder="Tất cả"
-                />
-              </div>
+              <ResidentSelect
+                id="tf-res"
+                label="Lọc theo cư dân"
+                value={tempFilterInputs.residentId}
+                onChange={(val) =>
+                  setTempFilterInputs((prev) => ({ ...prev, residentId: val }))
+                }
+                placeholderText="-- Tất cả cư dân --"
+              />
+              <HouseholdSelect
+                id="tf-hh"
+                label="Lọc theo hộ"
+                value={tempFilterInputs.householdId}
+                onChange={(val) =>
+                  setTempFilterInputs((prev) => ({ ...prev, householdId: val }))
+                }
+                placeholderText="-- Tất cả hộ --"
+              />
               <div className="field">
                 <label htmlFor="tf-type">Loại đăng ký</label>
                 <select
@@ -1113,7 +1122,7 @@ export default function ResidentsPage() {
         </div>
       )}
 
-      {/* ==================== TAB 2: CHUYỂN ĐẾN / CHUYỂN ĐI (US-06) ==================== */}
+      {/* ==================== TAB 3: CHUYỂN ĐẾN / CHUYỂN ĐI (US-06) ==================== */}
       {activeTab === 'movements' && (
         <div>
           {!canWrite ? (
@@ -1160,13 +1169,6 @@ export default function ResidentsPage() {
                 </button>
               </div>
 
-              <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-                Ngày hiệu lực dùng định dạng <code>YYYY-MM-DD</code>, không ở
-                tương lai. Chuyển đi phải có ngày lớn hơn ngày chuyển đến của
-                cùng lượt cư trú; rời hộ cũ rồi đến hộ mới có thể thực hiện cùng
-                ngày bằng 2 thao tác độc lập.
-              </p>
-
               {moveSubmitSuccess && (
                 <div className="alert alert-success">
                   <div>{moveSubmitSuccess}</div>
@@ -1175,22 +1177,11 @@ export default function ResidentsPage() {
                       <button
                         type="button"
                         className="btn btn-sm"
-                        onClick={() => {
-                          setHistoryScope('resident');
-                          setHistoryTargetInput(lastMovedResidentId);
-                          setHistoryQuery({
-                            scope: 'resident',
-                            targetId: lastMovedResidentId,
-                            eventType: '',
-                            fromDate: '',
-                            toDate: '',
-                            page: 0,
-                            size: 10,
-                          });
-                          setActiveTab('history');
-                        }}
+                        onClick={() =>
+                          openHistoryForResident(lastMovedResidentId)
+                        }
                       >
-                        Xem lịch sử cư dân #{lastMovedResidentId}
+                        Xem lịch sử cư dân vừa ghi nhận
                       </button>
                     </div>
                   )}
@@ -1202,53 +1193,41 @@ export default function ResidentsPage() {
 
               <form onSubmit={handleRecordMovement} noValidate>
                 <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="mv-res-id">ID Cư dân *</label>
-                    <input
-                      id="mv-res-id"
-                      type="number"
-                      min="1"
-                      value={moveForm.residentId}
-                      onChange={(e) =>
-                        setMoveForm((prev) => ({
-                          ...prev,
-                          residentId: e.target.value,
-                        }))
-                      }
-                      disabled={moveSubmitting}
-                    />
-                    {moveFieldErrors.residentId && (
-                      <span className="field-error">
-                        {moveFieldErrors.residentId}
-                      </span>
-                    )}
-                  </div>
+                  <ResidentSelect
+                    id="mv-res-sel"
+                    label="Cư dân"
+                    required
+                    value={moveForm.residentId}
+                    onChange={(val, item) =>
+                      setMoveForm((prev) => ({
+                        ...prev,
+                        residentId: val,
+                        householdId:
+                          moveMode === 'move-out' && item?.householdId
+                            ? String(item.householdId)
+                            : prev.householdId,
+                      }))
+                    }
+                    disabled={moveSubmitting}
+                    error={moveFieldErrors.residentId}
+                  />
 
-                  <div className="field">
-                    <label htmlFor="mv-hh-id">
-                      {moveMode === 'move-in'
-                        ? 'ID Hộ chuyển đến *'
-                        : 'ID Hộ hiện tại cần rời đi *'}
-                    </label>
-                    <input
-                      id="mv-hh-id"
-                      type="number"
-                      min="1"
-                      value={moveForm.householdId}
-                      onChange={(e) =>
-                        setMoveForm((prev) => ({
-                          ...prev,
-                          householdId: e.target.value,
-                        }))
-                      }
-                      disabled={moveSubmitting}
-                    />
-                    {moveFieldErrors.householdId && (
-                      <span className="field-error">
-                        {moveFieldErrors.householdId}
-                      </span>
-                    )}
-                  </div>
+                  <HouseholdSelect
+                    id="mv-hh-sel"
+                    label={
+                      moveMode === 'move-in'
+                        ? 'Hộ chuyển đến'
+                        : 'Hộ hiện tại cần rời đi'
+                    }
+                    status={moveMode === 'move-in' ? 'DANG_HOAT_DONG' : ''}
+                    required
+                    value={moveForm.householdId}
+                    onChange={(val) =>
+                      setMoveForm((prev) => ({ ...prev, householdId: val }))
+                    }
+                    disabled={moveSubmitting}
+                    error={moveFieldErrors.householdId}
+                  />
 
                   <div className="field">
                     <label htmlFor="mv-date">Ngày hiệu lực *</label>
@@ -1341,24 +1320,19 @@ export default function ResidentsPage() {
         </div>
       )}
 
-      {/* ==================== TAB 3: LỊCH SỬ BIẾN ĐỘNG CƯ TRÚ (US-15) ==================== */}
+      {/* ==================== TAB 4: LỊCH SỬ BIẾN ĐỘNG CƯ TRÚ (US-15) ==================== */}
       {activeTab === 'history' && (
         <div className="card">
-          <h3>
-            Lịch sử biến động cư trú (US-15 —{' '}
-            <code>
-              GET /api/{historyQuery.scope === 'resident' ? 'residents' : 'households'}/
-              {historyQuery.targetId}/residence-history
-            </code>
-            )
-          </h3>
+          <h3>Lịch sử biến động cư trú (US-15)</h3>
 
           <form
             className="form-grid"
             onSubmit={(e) => {
               e.preventDefault();
               if (!isPositiveIntString(historyTargetInput)) {
-                setHistoryError('Vui lòng nhập ID hợp lệ (số nguyên > 0).');
+                setHistoryError(
+                  `Vui lòng chọn ${historyScope === 'resident' ? 'cư dân' : 'hộ gia đình'} để tra cứu lịch sử.`
+                );
                 return;
               }
               setHistoryQuery({
@@ -1377,25 +1351,34 @@ export default function ResidentsPage() {
               <select
                 id="hist-scope"
                 value={historyScope}
-                onChange={(e) => setHistoryScope(e.target.value)}
+                onChange={(e) => {
+                  setHistoryScope(e.target.value);
+                  setHistoryTargetInput('');
+                  setHistoryError('');
+                }}
               >
                 <option value="household">Hộ gia đình</option>
                 <option value="resident">Cư dân</option>
               </select>
             </div>
 
-            <div className="field">
-              <label htmlFor="hist-target">
-                {historyScope === 'resident' ? 'ID Cư dân *' : 'ID Hộ *'}
-              </label>
-              <input
-                id="hist-target"
-                type="number"
-                min="1"
+            {historyScope === 'resident' ? (
+              <ResidentSelect
+                id="hist-res-sel"
+                label="Chọn cư dân"
+                required
                 value={historyTargetInput}
-                onChange={(e) => setHistoryTargetInput(e.target.value)}
+                onChange={(val) => setHistoryTargetInput(val)}
               />
-            </div>
+            ) : (
+              <HouseholdSelect
+                id="hist-hh-sel"
+                label="Chọn hộ gia đình"
+                required
+                value={historyTargetInput}
+                onChange={(val) => setHistoryTargetInput(val)}
+              />
+            )}
 
             <div className="field">
               <label htmlFor="hist-type">Loại biến động</label>
@@ -1483,19 +1466,26 @@ export default function ResidentsPage() {
           {historyError && (
             <div className="alert alert-danger">
               <div>{historyError}</div>
-              <div className="btn-row" style={{ marginTop: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={loadHistory}
-                >
-                  Thử lại
-                </button>
-              </div>
+              {isPositiveIntString(historyQuery.targetId) && (
+                <div className="btn-row" style={{ marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={loadHistory}
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
-          {historyLoading ? (
+          {!isPositiveIntString(historyQuery.targetId) ? (
+            <div className="alert alert-info" style={{ marginBottom: 0 }}>
+              Vui lòng chọn hộ gia đình hoặc cư dân ở trên rồi bấm{' '}
+              <strong>Tra cứu</strong> để xem lịch sử biến động.
+            </div>
+          ) : historyLoading ? (
             <p style={{ color: '#475569' }}>Đang tải lịch sử cư trú...</p>
           ) : historyPageData.items.length === 0 ? (
             <div className="alert alert-warn" style={{ marginBottom: 0 }}>

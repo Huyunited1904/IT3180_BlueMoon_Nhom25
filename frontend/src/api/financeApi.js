@@ -143,3 +143,15 @@ export function fetchPaymentReceipt(transactionId, { signal } = {}) {
     signal,
   });
 }
+
+// --- US-16: Thống kê tài chính ---
+export function fetchFinancialStatistics(
+  { householdId = '', feeId = '', periodId = '' } = {},
+  { signal } = {}
+) {
+  const qs = buildQuery({ householdId, feeId, periodId });
+  return apiRequest(`/api/financial-statistics${qs}`, {
+    method: 'GET',
+    signal,
+  });
+}

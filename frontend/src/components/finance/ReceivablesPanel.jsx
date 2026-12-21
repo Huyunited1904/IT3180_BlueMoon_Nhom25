@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchFeePeriods, fetchFees } from '../../api/feeApi';
 import { createReceivable, fetchReceivables } from '../../api/financeApi';
 import { useAuth } from '../../context/AuthContext';
+import {
+  FeePeriodSelect,
+  FeeSelect,
+  HouseholdSelect,
+} from '../EntitySelectors';
 
 function formatVnd(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -77,10 +81,8 @@ export default function ReceivablesPanel({
   const abortRef = useRef(null);
 
   // --- Form lập khoản phải thu (POST /api/receivables) ---
-  const [mandatoryFees, setMandatoryFees] = useState([]);
-  const [periods, setPeriods] = useState([]);
   const [form, setForm] = useState({
-    householdId: '1',
+    householdId: '',
     feeId: '',
     periodId: '',
     note: '',
@@ -127,54 +129,6 @@ export default function ReceivablesPanel({
     };
   }, [loadReceivables, refreshSignal]);
 
-  // Nạp dropdown khoản bắt buộc (nếu backend có GET /api/fees)
-  useEffect(() => {
-    if (!canConfig) return;
-    const controller = new AbortController();
-    fetchFees(
-      { type: 'MANDATORY', active: 'true', page: 0, size: 50 },
-      { signal: controller.signal }
-    )
-      .then(({ data }) => {
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setMandatoryFees(items);
-        if (items.length > 0) {
-          setForm((prev) =>
-            prev.feeId ? prev : { ...prev, feeId: String(items[0].id) }
-          );
-        }
-      })
-      .catch(() => {
-        // Nếu nhánh backend hiện tại chưa có GET /api/fees, người dùng vẫn nhập được ID trực tiếp.
-      });
-    return () => controller.abort();
-  }, [canConfig]);
-
-  // Nạp dropdown kỳ thu khi chọn khoản thu
-  useEffect(() => {
-    if (!canConfig || !isPositiveInt(form.feeId)) {
-      setPeriods([]);
-      return;
-    }
-    const controller = new AbortController();
-    fetchFeePeriods(
-      form.feeId,
-      { page: 0, size: 50 },
-      { signal: controller.signal }
-    )
-      .then(({ data }) => {
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setPeriods(items);
-        if (items.length > 0) {
-          setForm((prev) => ({ ...prev, periodId: String(items[0].id) }));
-        }
-      })
-      .catch(() => {
-        setPeriods([]);
-      });
-    return () => controller.abort();
-  }, [canConfig, form.feeId]);
-
   async function handleCreate(event) {
     event.preventDefault();
     setSubmitError('');
@@ -182,13 +136,13 @@ export default function ReceivablesPanel({
 
     const errors = {};
     if (!isPositiveInt(form.householdId)) {
-      errors.householdId = 'ID hộ gia đình phải là số nguyên dương.';
+      errors.householdId = 'Vui lòng chọn hộ gia đình.';
     }
     if (!isPositiveInt(form.feeId)) {
-      errors.feeId = 'Vui lòng chọn hoặc nhập ID khoản thu hợp lệ.';
+      errors.feeId = 'Vui lòng chọn khoản thu bắt buộc.';
     }
     if (!isPositiveInt(form.periodId)) {
-      errors.periodId = 'Vui lòng chọn hoặc nhập ID kỳ thu hợp lệ.';
+      errors.periodId = 'Vui lòng chọn kỳ thu.';
     }
     if (form.note.trim().length > 255) {
       errors.note = 'Ghi chú không được vượt quá 255 ký tự.';
@@ -234,98 +188,50 @@ export default function ReceivablesPanel({
 
           <form onSubmit={handleCreate} noValidate>
             <div className="form-grid">
-              <div className="field">
-                <label htmlFor="rec-hh-id">ID Hộ gia đình *</label>
-                <input
-                  id="rec-hh-id"
-                  type="number"
-                  min="1"
-                  value={form.householdId}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, householdId: e.target.value }))
-                  }
-                  disabled={submitting}
-                />
-                {fieldErrors.householdId && (
-                  <span className="field-error">{fieldErrors.householdId}</span>
-                )}
-              </div>
+              <HouseholdSelect
+                id="rec-hh-sel"
+                label="Hộ gia đình"
+                status="DANG_HOAT_DONG"
+                required
+                value={form.householdId}
+                onChange={(val) =>
+                  setForm((prev) => ({ ...prev, householdId: val }))
+                }
+                disabled={submitting}
+                error={fieldErrors.householdId}
+              />
 
-              <div className="field">
-                <label htmlFor="rec-fee-id">Khoản thu bắt buộc *</label>
-                {mandatoryFees.length > 0 ? (
-                  <select
-                    id="rec-fee-id"
-                    value={form.feeId}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        feeId: e.target.value,
-                        periodId: '',
-                      }))
-                    }
-                    disabled={submitting}
-                  >
-                    <option value="">-- Chọn khoản thu --</option>
-                    {mandatoryFees.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.code} — {f.name} (ID: {f.id})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    id="rec-fee-id"
-                    type="number"
-                    min="1"
-                    value={form.feeId}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, feeId: e.target.value }))
-                    }
-                    placeholder="Nhập ID khoản thu"
-                    disabled={submitting}
-                  />
-                )}
-                {fieldErrors.feeId && (
-                  <span className="field-error">{fieldErrors.feeId}</span>
-                )}
-              </div>
+              <FeeSelect
+                id="rec-fee-sel"
+                label="Khoản thu bắt buộc"
+                type="MANDATORY"
+                active="true"
+                required
+                value={form.feeId}
+                onChange={(val) =>
+                  // Đổi khoản thu thì xóa kỳ đã chọn ngay
+                  setForm((prev) => ({
+                    ...prev,
+                    feeId: val,
+                    periodId: '',
+                  }))
+                }
+                disabled={submitting}
+                error={fieldErrors.feeId}
+              />
 
-              <div className="field">
-                <label htmlFor="rec-period-id">Kỳ thu *</label>
-                {periods.length > 0 ? (
-                  <select
-                    id="rec-period-id"
-                    value={form.periodId}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, periodId: e.target.value }))
-                    }
-                    disabled={submitting}
-                  >
-                    <option value="">-- Chọn kỳ thu --</option>
-                    {periods.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} — {p.name} ({p.status})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    id="rec-period-id"
-                    type="number"
-                    min="1"
-                    value={form.periodId}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, periodId: e.target.value }))
-                    }
-                    placeholder="Nhập ID kỳ thu"
-                    disabled={submitting}
-                  />
-                )}
-                {fieldErrors.periodId && (
-                  <span className="field-error">{fieldErrors.periodId}</span>
-                )}
-              </div>
+              <FeePeriodSelect
+                id="rec-period-sel"
+                label="Kỳ thu"
+                feeId={form.feeId}
+                required
+                value={form.periodId}
+                onChange={(val) =>
+                  setForm((prev) => ({ ...prev, periodId: val }))
+                }
+                disabled={submitting}
+                error={fieldErrors.periodId}
+              />
 
               <div className="field">
                 <label htmlFor="rec-note">Ghi chú (tối đa 255 ký tự)</label>
@@ -373,45 +279,38 @@ export default function ReceivablesPanel({
             setFilters({ ...filterInputs, page: 0, size: 10 });
           }}
         >
-          <div className="field">
-            <label htmlFor="rf-hh">ID Hộ</label>
-            <input
-              id="rf-hh"
-              type="number"
-              min="1"
-              value={filterInputs.householdId}
-              onChange={(e) =>
-                setFilterInputs((p) => ({ ...p, householdId: e.target.value }))
-              }
-              placeholder="Tất cả"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="rf-fee">ID Khoản thu</label>
-            <input
-              id="rf-fee"
-              type="number"
-              min="1"
-              value={filterInputs.feeId}
-              onChange={(e) =>
-                setFilterInputs((p) => ({ ...p, feeId: e.target.value }))
-              }
-              placeholder="Tất cả"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="rf-period">ID Kỳ thu</label>
-            <input
-              id="rf-period"
-              type="number"
-              min="1"
-              value={filterInputs.periodId}
-              onChange={(e) =>
-                setFilterInputs((p) => ({ ...p, periodId: e.target.value }))
-              }
-              placeholder="Tất cả"
-            />
-          </div>
+          <HouseholdSelect
+            id="rf-hh"
+            label="Lọc theo hộ gia đình"
+            value={filterInputs.householdId}
+            onChange={(val) =>
+              setFilterInputs((p) => ({ ...p, householdId: val }))
+            }
+            placeholderText="-- Tất cả hộ --"
+          />
+
+          <FeeSelect
+            id="rf-fee"
+            label="Lọc theo khoản thu"
+            type="MANDATORY"
+            value={filterInputs.feeId}
+            onChange={(val) =>
+              setFilterInputs((p) => ({ ...p, feeId: val, periodId: '' }))
+            }
+            placeholderText="-- Tất cả khoản thu --"
+          />
+
+          <FeePeriodSelect
+            id="rf-period"
+            label="Lọc theo kỳ thu"
+            feeId={filterInputs.feeId}
+            value={filterInputs.periodId}
+            onChange={(val) =>
+              setFilterInputs((p) => ({ ...p, periodId: val }))
+            }
+            placeholderText="-- Tất cả kỳ thu --"
+          />
+
           <div className="field">
             <label htmlFor="rf-status">Trạng thái thanh toán</label>
             <select
@@ -428,6 +327,7 @@ export default function ReceivablesPanel({
               <option value="OVERPAID">Thu vượt</option>
             </select>
           </div>
+
           <div className="field" style={{ justifyContent: 'flex-end' }}>
             <div className="btn-row">
               <button type="submit" className="btn btn-primary">
@@ -496,7 +396,9 @@ export default function ReceivablesPanel({
                     <tr key={item.id}>
                       <td>#{item.id}</td>
                       <td>
-                        <code>{item.householdCode || `Hộ #${item.householdId}`}</code>
+                        <code>
+                          {item.householdCode || `Hộ #${item.householdId}`}
+                        </code>
                         {item.apartmentCode ? ` (${item.apartmentCode})` : ''}
                       </td>
                       <td>

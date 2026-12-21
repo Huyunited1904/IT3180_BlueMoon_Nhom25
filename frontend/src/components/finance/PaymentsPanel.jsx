@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchFeePeriods, fetchFees } from '../../api/feeApi';
 import {
   fetchVoluntaryContributions,
   generateUuid,
@@ -7,6 +6,11 @@ import {
   recordVoluntaryContribution,
 } from '../../api/financeApi';
 import { useAuth } from '../../context/AuthContext';
+import {
+  FeePeriodSelect,
+  FeeSelect,
+  HouseholdSelect,
+} from '../EntitySelectors';
 
 function formatVnd(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -22,6 +26,13 @@ function isPositiveInt(val) {
 function isPositiveIntegerVnd(val) {
   const s = String(val).trim();
   return /^\d{1,13}$/.test(s) && Number(s) > 0;
+}
+
+function isUncertainOutcomeError(err) {
+  if (!err) return true;
+  if (err.status === 0 || err.timedOut || err.aborted) return true;
+  if (typeof err.status === 'number' && err.status >= 500) return true;
+  return false;
 }
 
 export default function PaymentsPanel({
@@ -45,13 +56,15 @@ export default function PaymentsPanel({
     note: '',
   });
   const [mandRequestId, setMandRequestId] = useState(() => generateUuid());
+  const [mandUncertain, setMandUncertain] = useState(false);
+  const [mandVerifiedToReset, setMandVerifiedToReset] = useState(false);
   const [mandFieldErrors, setMandFieldErrors] = useState({});
   const [mandError, setMandError] = useState('');
   const [mandSuccess, setMandSuccess] = useState(null);
   const [mandSubmitting, setMandSubmitting] = useState(false);
 
   useEffect(() => {
-    if (preselectedReceivable) {
+    if (preselectedReceivable && !mandUncertain) {
       setPaySubTab('mandatory');
       setMandForm((prev) => ({
         ...prev,
@@ -65,7 +78,7 @@ export default function PaymentsPanel({
       setMandSuccess(null);
       setMandFieldErrors({});
     }
-  }, [preselectedReceivable]);
+  }, [preselectedReceivable, mandUncertain]);
 
   async function handleMandatorySubmit(event) {
     event.preventDefault();
@@ -74,7 +87,8 @@ export default function PaymentsPanel({
 
     const errors = {};
     if (!isPositiveInt(mandForm.receivableId)) {
-      errors.receivableId = 'ID khoản phải thu phải là số nguyên dương.';
+      errors.receivableId =
+        'Vui lòng chọn khoản phải thu từ tab Khoản phải thu hoặc nhập ID hợp lệ.';
     }
     if (!isPositiveIntegerVnd(mandForm.amount)) {
       errors.amount =
@@ -100,7 +114,8 @@ export default function PaymentsPanel({
         requestId: mandRequestId,
       });
       setMandSuccess(data);
-      // Thành công mới sinh khóa mới cho giao dịch kế tiếp.
+      setMandUncertain(false);
+      setMandVerifiedToReset(false);
       setMandRequestId(generateUuid());
       setMandForm((prev) => ({
         ...prev,
@@ -111,22 +126,36 @@ export default function PaymentsPanel({
       setMandFieldErrors({});
       if (onFinanceMutated) onFinanceMutated();
     } catch (err) {
-      // Giữ nguyên mandRequestId khi lỗi để retry cùng khóa, tránh thu trùng!
       setMandFieldErrors(err?.fieldErrors || {});
-      setMandError(
-        err?.message ||
-          'Ghi nhận thu tiền chưa thành công. Khóa requestId đã được giữ nguyên để bạn thử lại an toàn.'
-      );
+      if (isUncertainOutcomeError(err)) {
+        // Timeout / mất kết nối / 5xx: giữ nguyên khóa và dữ liệu, cấm tạo khóa mới ngay!
+        setMandUncertain(true);
+        setMandVerifiedToReset(false);
+        setMandError(
+          `${err?.message || 'Mất kết nối hoặc quá thời gian chờ.'} Giao dịch trước chưa rõ kết quả — hệ thống đang khóa dữ liệu và giữ nguyên requestId để bạn thử gửi lại an toàn mà không thu trùng.`
+        );
+      } else {
+        setMandError(
+          err?.message || 'Ghi nhận thu tiền không thành công. Vui lòng kiểm tra lại.'
+        );
+      }
     } finally {
       setMandSubmitting(false);
     }
   }
 
+  function handleResetMandatoryAfterVerify() {
+    if (!mandVerifiedToReset) return;
+    setMandUncertain(false);
+    setMandVerifiedToReset(false);
+    setMandRequestId(generateUuid());
+    setMandError('');
+    setMandFieldErrors({});
+  }
+
   // ==================== ĐÓNG GÓP TỰ NGUYỆN (US-11: POST/GET /api/voluntary-contributions) ====================
-  const [volFees, setVolFees] = useState([]);
-  const [volPeriods, setVolPeriods] = useState([]);
   const [volForm, setVolForm] = useState({
-    householdId: '1',
+    householdId: '',
     feeId: '',
     periodId: '',
     amount: '',
@@ -137,6 +166,8 @@ export default function PaymentsPanel({
   const [volIdempotencyKey, setVolIdempotencyKey] = useState(() =>
     generateUuid()
   );
+  const [volUncertain, setVolUncertain] = useState(false);
+  const [volVerifiedToReset, setVolVerifiedToReset] = useState(false);
   const [volFieldErrors, setVolFieldErrors] = useState({});
   const [volError, setVolError] = useState('');
   const [volSuccess, setVolSuccess] = useState(null);
@@ -197,50 +228,6 @@ export default function PaymentsPanel({
     };
   }, [loadVoluntaryList, refreshSignal]);
 
-  // Nạp dropdown khoản tự nguyện đang hoạt động
-  useEffect(() => {
-    if (!canRecord) return;
-    const controller = new AbortController();
-    fetchFees(
-      { type: 'VOLUNTARY', active: 'true', page: 0, size: 50 },
-      { signal: controller.signal }
-    )
-      .then(({ data }) => {
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setVolFees(items);
-        if (items.length > 0) {
-          setVolForm((prev) =>
-            prev.feeId ? prev : { ...prev, feeId: String(items[0].id) }
-          );
-        }
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [canRecord]);
-
-  // Nạp dropdown đợt OPEN của khoản tự nguyện
-  useEffect(() => {
-    if (!canRecord || !isPositiveInt(volForm.feeId)) {
-      setVolPeriods([]);
-      return;
-    }
-    const controller = new AbortController();
-    fetchFeePeriods(
-      volForm.feeId,
-      { status: 'OPEN', page: 0, size: 50 },
-      { signal: controller.signal }
-    )
-      .then(({ data }) => {
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setVolPeriods(items);
-        if (items.length > 0) {
-          setVolForm((prev) => ({ ...prev, periodId: String(items[0].id) }));
-        }
-      })
-      .catch(() => setVolPeriods([]));
-    return () => controller.abort();
-  }, [canRecord, volForm.feeId]);
-
   async function handleVoluntarySubmit(event) {
     event.preventDefault();
     setVolError('');
@@ -248,13 +235,13 @@ export default function PaymentsPanel({
 
     const errors = {};
     if (!isPositiveInt(volForm.householdId)) {
-      errors.householdId = 'ID hộ gia đình phải là số nguyên dương.';
+      errors.householdId = 'Vui lòng chọn hộ gia đình.';
     }
     if (!isPositiveInt(volForm.feeId)) {
-      errors.feeId = 'Vui lòng chọn hoặc nhập ID khoản tự nguyện.';
+      errors.feeId = 'Vui lòng chọn khoản thu tự nguyện.';
     }
     if (!isPositiveInt(volForm.periodId)) {
-      errors.periodId = 'Vui lòng chọn hoặc nhập ID đợt đóng góp đang mở.';
+      errors.periodId = 'Vui lòng chọn đợt vận động đang mở.';
     }
     if (!isPositiveIntegerVnd(volForm.amount)) {
       errors.amount =
@@ -279,6 +266,8 @@ export default function PaymentsPanel({
         idempotencyKey: volIdempotencyKey,
       });
       setVolSuccess(data);
+      setVolUncertain(false);
+      setVolVerifiedToReset(false);
       setVolIdempotencyKey(generateUuid());
       setVolForm((prev) => ({
         ...prev,
@@ -290,15 +279,31 @@ export default function PaymentsPanel({
       await loadVoluntaryList();
       if (onFinanceMutated) onFinanceMutated();
     } catch (err) {
-      // Giữ nguyên volIdempotencyKey để retry cùng thao tác!
       setVolFieldErrors(err?.fieldErrors || {});
-      setVolError(
-        err?.message ||
-          'Ghi nhận đóng góp chưa thành công. Khóa Idempotency-Key được giữ nguyên để bạn thử lại an toàn.'
-      );
+      if (isUncertainOutcomeError(err)) {
+        setVolUncertain(true);
+        setVolVerifiedToReset(false);
+        setVolError(
+          `${err?.message || 'Mất kết nối hoặc quá thời gian chờ.'} Giao dịch trước chưa rõ kết quả — hệ thống đang khóa dữ liệu và giữ nguyên Idempotency-Key để bạn thử lại an toàn mà không thu trùng.`
+        );
+      } else {
+        setVolError(
+          err?.message ||
+            'Ghi nhận đóng góp không thành công. Vui lòng kiểm tra lại.'
+        );
+      }
     } finally {
       setVolSubmitting(false);
     }
+  }
+
+  function handleResetVoluntaryAfterVerify() {
+    if (!volVerifiedToReset) return;
+    setVolUncertain(false);
+    setVolVerifiedToReset(false);
+    setVolIdempotencyKey(generateUuid());
+    setVolError('');
+    setVolFieldErrors({});
   }
 
   return (
@@ -334,9 +339,7 @@ export default function PaymentsPanel({
             <>
               <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
                 Chỉ nhận <strong>số nguyên đồng VND</strong>. Khóa{' '}
-                <code>requestId</code> hiện tại:{' '}
-                <code>{mandRequestId}</code> (giữ nguyên khi retry cùng thao
-                tác).
+                <code>requestId</code> hiện tại: <code>{mandRequestId}</code>.
               </p>
 
               {mandSuccess && (
@@ -359,21 +362,66 @@ export default function PaymentsPanel({
                 </div>
               )}
 
-              {mandError && <div className="alert alert-danger">{mandError}</div>}
+              {mandError && (
+                <div className="alert alert-danger">{mandError}</div>
+              )}
+
+              {mandUncertain && (
+                <div className="alert alert-warn">
+                  <div style={{ marginBottom: 8 }}>
+                    <strong>Chế độ chống gửi trùng đang bật:</strong> Bấm{' '}
+                    <strong>Thử gửi lại cùng khóa</strong> để xác minh kết quả
+                    lần gửi trước, hoặc kiểm tra tab{' '}
+                    <strong>Giao dịch &amp; Hủy</strong> trước khi bắt đầu giao
+                    dịch mới.
+                  </div>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 13,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={mandVerifiedToReset}
+                      onChange={(e) => setMandVerifiedToReset(e.target.checked)}
+                    />
+                    Tôi đã kiểm tra danh sách giao dịch và xác nhận kết quả lần
+                    gửi trước.
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={!mandVerifiedToReset || mandSubmitting}
+                    onClick={handleResetMandatoryAfterVerify}
+                  >
+                    Mở khóa &amp; bắt đầu lần thu mới
+                  </button>
+                </div>
+              )}
 
               <form onSubmit={handleMandatorySubmit} noValidate>
                 <div className="form-grid">
                   <div className="field">
-                    <label htmlFor="mp-rec-id">ID Khoản phải thu *</label>
+                    <label htmlFor="mp-rec-id">
+                      ID Khoản phải thu * (nên chọn từ nút Ghi thu ở tab Khoản
+                      phải thu)
+                    </label>
                     <input
                       id="mp-rec-id"
                       type="number"
                       min="1"
                       value={mandForm.receivableId}
                       onChange={(e) =>
-                        setMandForm((p) => ({ ...p, receivableId: e.target.value }))
+                        setMandForm((p) => ({
+                          ...p,
+                          receivableId: e.target.value,
+                        }))
                       }
-                      disabled={mandSubmitting}
+                      disabled={mandSubmitting || mandUncertain}
                     />
                     {mandFieldErrors.receivableId && (
                       <span className="field-error">
@@ -396,7 +444,7 @@ export default function PaymentsPanel({
                         setMandForm((p) => ({ ...p, amount: e.target.value }))
                       }
                       placeholder="Ví dụ: 300000"
-                      disabled={mandSubmitting}
+                      disabled={mandSubmitting || mandUncertain}
                     />
                     {mandFieldErrors.amount && (
                       <span className="field-error">
@@ -416,7 +464,7 @@ export default function PaymentsPanel({
                           paymentMethod: e.target.value,
                         }))
                       }
-                      disabled={mandSubmitting}
+                      disabled={mandSubmitting || mandUncertain}
                     >
                       <option value="CASH">Tiền mặt (CASH)</option>
                       <option value="BANK_TRANSFER">
@@ -440,7 +488,7 @@ export default function PaymentsPanel({
                         }))
                       }
                       placeholder="Để trống nếu không có"
-                      disabled={mandSubmitting}
+                      disabled={mandSubmitting || mandUncertain}
                     />
                     {mandFieldErrors.referenceCode && (
                       <span className="field-error">
@@ -460,7 +508,7 @@ export default function PaymentsPanel({
                     onChange={(e) =>
                       setMandForm((p) => ({ ...p, note: e.target.value }))
                     }
-                    disabled={mandSubmitting}
+                    disabled={mandSubmitting || mandUncertain}
                   />
                   {mandFieldErrors.note && (
                     <span className="field-error">{mandFieldErrors.note}</span>
@@ -473,18 +521,11 @@ export default function PaymentsPanel({
                     className="btn btn-primary"
                     disabled={mandSubmitting}
                   >
-                    {mandSubmitting ? 'Đang ghi thu...' : 'Ghi nhận thu tiền'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={mandSubmitting}
-                    onClick={() => {
-                      setMandRequestId(generateUuid());
-                      setMandError('');
-                    }}
-                  >
-                    Tạo khóa requestId mới
+                    {mandSubmitting
+                      ? 'Đang ghi thu...'
+                      : mandUncertain
+                        ? 'Thử gửi lại cùng khóa'
+                        : 'Ghi nhận thu tiền'}
                   </button>
                 </div>
               </form>
@@ -509,8 +550,7 @@ export default function PaymentsPanel({
                 <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
                   Chỉ nhận <strong>số nguyên đồng VND</strong>; gửi khóa qua
                   header <code>Idempotency-Key: {volIdempotencyKey}</code>{' '}
-                  (không gửi <code>requestId</code> trong body, giữ nguyên khóa
-                  khi retry).
+                  (không gửi <code>requestId</code> trong body).
                 </p>
 
                 {volSuccess && (
@@ -533,114 +573,100 @@ export default function PaymentsPanel({
                   </div>
                 )}
 
-                {volError && <div className="alert alert-danger">{volError}</div>}
+                {volError && (
+                  <div className="alert alert-danger">{volError}</div>
+                )}
+
+                {volUncertain && (
+                  <div className="alert alert-warn">
+                    <div style={{ marginBottom: 8 }}>
+                      <strong>Chế độ chống gửi trùng đang bật:</strong> Bấm{' '}
+                      <strong>Thử gửi lại cùng khóa</strong> hoặc tải lại danh
+                      sách đóng góp bên dưới để xác minh kết quả trước khi mở
+                      khóa tạo lần đóng góp mới.
+                    </div>
+                    <div className="btn-row" style={{ marginBottom: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={loadVoluntaryList}
+                      >
+                        Tải lại danh sách đóng góp để kiểm tra
+                      </button>
+                    </div>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: 13,
+                        marginBottom: 8,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={volVerifiedToReset}
+                        onChange={(e) =>
+                          setVolVerifiedToReset(e.target.checked)
+                        }
+                      />
+                      Tôi đã kiểm tra danh sách đóng góp và xác nhận kết quả lần
+                      gửi trước.
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={!volVerifiedToReset || volSubmitting}
+                      onClick={handleResetVoluntaryAfterVerify}
+                    >
+                      Mở khóa &amp; bắt đầu lần đóng góp mới
+                    </button>
+                  </div>
+                )}
 
                 <form onSubmit={handleVoluntarySubmit} noValidate>
                   <div className="form-grid">
-                    <div className="field">
-                      <label htmlFor="vc-hh">ID Hộ gia đình *</label>
-                      <input
-                        id="vc-hh"
-                        type="number"
-                        min="1"
-                        value={volForm.householdId}
-                        onChange={(e) =>
-                          setVolForm((p) => ({ ...p, householdId: e.target.value }))
-                        }
-                        disabled={volSubmitting}
-                      />
-                      {volFieldErrors.householdId && (
-                        <span className="field-error">
-                          {volFieldErrors.householdId}
-                        </span>
-                      )}
-                    </div>
+                    <HouseholdSelect
+                      id="vc-hh-sel"
+                      label="Hộ gia đình"
+                      status="DANG_HOAT_DONG"
+                      required
+                      value={volForm.householdId}
+                      onChange={(val) =>
+                        setVolForm((p) => ({ ...p, householdId: val }))
+                      }
+                      disabled={volSubmitting || volUncertain}
+                      error={volFieldErrors.householdId}
+                    />
 
-                    <div className="field">
-                      <label htmlFor="vc-fee">Khoản thu tự nguyện *</label>
-                      {volFees.length > 0 ? (
-                        <select
-                          id="vc-fee"
-                          value={volForm.feeId}
-                          onChange={(e) =>
-                            setVolForm((p) => ({
-                              ...p,
-                              feeId: e.target.value,
-                              periodId: '',
-                            }))
-                          }
-                          disabled={volSubmitting}
-                        >
-                          <option value="">-- Chọn khoản tự nguyện --</option>
-                          {volFees.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.code} — {f.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          id="vc-fee"
-                          type="number"
-                          min="1"
-                          value={volForm.feeId}
-                          onChange={(e) =>
-                            setVolForm((p) => ({ ...p, feeId: e.target.value }))
-                          }
-                          placeholder="Nhập ID khoản tự nguyện (ví dụ: 2)"
-                          disabled={volSubmitting}
-                        />
-                      )}
-                      {volFieldErrors.feeId && (
-                        <span className="field-error">
-                          {volFieldErrors.feeId}
-                        </span>
-                      )}
-                    </div>
+                    <FeeSelect
+                      id="vc-fee-sel"
+                      label="Khoản thu tự nguyện"
+                      type="VOLUNTARY"
+                      active="true"
+                      required
+                      value={volForm.feeId}
+                      onChange={(val) =>
+                        // Đổi khoản thu thì xóa đợt đã chọn ngay
+                        setVolForm((p) => ({ ...p, feeId: val, periodId: '' }))
+                      }
+                      disabled={volSubmitting || volUncertain}
+                      error={volFieldErrors.feeId}
+                    />
 
-                    <div className="field">
-                      <label htmlFor="vc-period">Đợt vận động (OPEN) *</label>
-                      {volPeriods.length > 0 ? (
-                        <select
-                          id="vc-period"
-                          value={volForm.periodId}
-                          onChange={(e) =>
-                            setVolForm((p) => ({
-                              ...p,
-                              periodId: e.target.value,
-                            }))
-                          }
-                          disabled={volSubmitting}
-                        >
-                          <option value="">-- Chọn đợt vận động --</option>
-                          {volPeriods.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.code} — {p.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          id="vc-period"
-                          type="number"
-                          min="1"
-                          value={volForm.periodId}
-                          onChange={(e) =>
-                            setVolForm((p) => ({
-                              ...p,
-                              periodId: e.target.value,
-                            }))
-                          }
-                          placeholder="Nhập ID đợt (ví dụ: 3)"
-                          disabled={volSubmitting}
-                        />
-                      )}
-                      {volFieldErrors.periodId && (
-                        <span className="field-error">
-                          {volFieldErrors.periodId}
-                        </span>
-                      )}
-                    </div>
+                    <FeePeriodSelect
+                      id="vc-period-sel"
+                      label="Đợt vận động (OPEN)"
+                      feeId={volForm.feeId}
+                      status="OPEN"
+                      required
+                      value={volForm.periodId}
+                      onChange={(val) =>
+                        setVolForm((p) => ({ ...p, periodId: val }))
+                      }
+                      disabled={volSubmitting || volUncertain}
+                      error={volFieldErrors.periodId}
+                    />
 
                     <div className="field">
                       <label htmlFor="vc-amount">
@@ -656,7 +682,7 @@ export default function PaymentsPanel({
                           setVolForm((p) => ({ ...p, amount: e.target.value }))
                         }
                         placeholder="Ví dụ: 100000"
-                        disabled={volSubmitting}
+                        disabled={volSubmitting || volUncertain}
                       />
                       {volFieldErrors.amount && (
                         <span className="field-error">
@@ -676,7 +702,7 @@ export default function PaymentsPanel({
                             paymentMethod: e.target.value,
                           }))
                         }
-                        disabled={volSubmitting}
+                        disabled={volSubmitting || volUncertain}
                       >
                         <option value="CASH">Tiền mặt (CASH)</option>
                         <option value="BANK_TRANSFER">
@@ -699,7 +725,7 @@ export default function PaymentsPanel({
                             referenceCode: e.target.value,
                           }))
                         }
-                        disabled={volSubmitting}
+                        disabled={volSubmitting || volUncertain}
                       />
                       {volFieldErrors.referenceCode && (
                         <span className="field-error">
@@ -719,7 +745,7 @@ export default function PaymentsPanel({
                       onChange={(e) =>
                         setVolForm((p) => ({ ...p, note: e.target.value }))
                       }
-                      disabled={volSubmitting}
+                      disabled={volSubmitting || volUncertain}
                     />
                     {volFieldErrors.note && (
                       <span className="field-error">{volFieldErrors.note}</span>
@@ -734,18 +760,9 @@ export default function PaymentsPanel({
                     >
                       {volSubmitting
                         ? 'Đang ghi nhận đóng góp...'
-                        : 'Ghi nhận đóng góp tự nguyện'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={volSubmitting}
-                      onClick={() => {
-                        setVolIdempotencyKey(generateUuid());
-                        setVolError('');
-                      }}
-                    >
-                      Tạo khóa Idempotency-Key mới
+                        : volUncertain
+                          ? 'Thử gửi lại cùng khóa'
+                          : 'Ghi nhận đóng góp tự nguyện'}
                     </button>
                   </div>
                 </form>
@@ -803,8 +820,12 @@ export default function PaymentsPanel({
                             <code>{item.transactionCode}</code>
                           </td>
                           <td>
-                            <code>{item.householdCode || `Hộ #${item.householdId}`}</code>
-                            {item.apartmentCode ? ` (${item.apartmentCode})` : ''}
+                            <code>
+                              {item.householdCode || `Hộ #${item.householdId}`}
+                            </code>
+                            {item.apartmentCode
+                              ? ` (${item.apartmentCode})`
+                              : ''}
                           </td>
                           <td>
                             {item.feeName || `Khoản #${item.feeId}`}

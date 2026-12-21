@@ -54,3 +54,20 @@ export function changePasswordApi(
     signal,
   });
 }
+
+export function createUserApi(
+  { username, password, role, fullName, phone },
+  { signal } = {}
+) {
+  return apiRequest('/api/users', {
+    method: 'POST',
+    body: {
+      username: username.trim(),
+      password,
+      role,
+      fullName: fullName.trim(),
+      phone: phone?.trim() ? phone.trim() : null,
+    },
+    signal,
+  });
+}

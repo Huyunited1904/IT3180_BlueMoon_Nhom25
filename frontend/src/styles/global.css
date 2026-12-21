@@ -362,6 +362,41 @@ body {
   color: var(--danger-text);
 }
 
+.selector-search-row {
+  display: flex;
+  gap: 6px;
+}
+
+.selector-search-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.selector-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.selector-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.selector-error-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 12px;
+}
+
 .table-responsive {
   width: 100%;
   overflow-x: auto;

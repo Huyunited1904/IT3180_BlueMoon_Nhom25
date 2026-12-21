@@ -8,6 +8,7 @@ import HouseholdsPage from './pages/HouseholdsPage';
 import LoginPage from './pages/LoginPage';
 import ProfilePage from './pages/ProfilePage';
 import ResidentsPage from './pages/ResidentsPage';
+import UsersAdminPage from './pages/UsersAdminPage';
 
 export default function App() {
   return (
@@ -29,6 +30,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <ProtectedRoute requiredPermissions={['USER_MANAGE']}>
+              <UsersAdminPage />
             </ProtectedRoute>
           }
         />

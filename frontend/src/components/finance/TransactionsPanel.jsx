@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cancelTransaction, fetchTransactions } from '../../api/financeApi';
 import { useAuth } from '../../context/AuthContext';
+import { HouseholdSelect } from '../EntitySelectors';
 
 function formatVnd(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -211,19 +212,15 @@ export default function TransactionsPanel({
             setFilters({ ...filterInputs, page: 0, size: 10 });
           }}
         >
-          <div className="field">
-            <label htmlFor="tx-hh">ID Hộ</label>
-            <input
-              id="tx-hh"
-              type="number"
-              min="1"
-              value={filterInputs.householdId}
-              onChange={(e) =>
-                setFilterInputs((p) => ({ ...p, householdId: e.target.value }))
-              }
-              placeholder="Tất cả"
-            />
-          </div>
+          <HouseholdSelect
+            id="tx-hh"
+            label="Lọc theo hộ gia đình"
+            value={filterInputs.householdId}
+            onChange={(val) =>
+              setFilterInputs((p) => ({ ...p, householdId: val }))
+            }
+            placeholderText="-- Tất cả hộ --"
+          />
           <div className="field">
             <label htmlFor="tx-type">Loại khoản thu</label>
             <select
