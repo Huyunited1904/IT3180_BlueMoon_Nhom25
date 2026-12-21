@@ -88,6 +88,10 @@ def audit_count(transaction_id, action="PAYMENT_RECORD"):
                   + action + "' AND entity_id='" + str(int(transaction_id)) + "'")
 def counters():
     return sql("SELECT id_khoan_phai_thu, so_tien_da_thu_noi_bo FROM khoan_phai_thu ORDER BY id_khoan_phai_thu")
+def counter_values(snapshot):
+    # mysql --batch --skip-column-names trả mỗi dòng gồm id và số đã thu, ngăn bằng tab.
+    return {int(row.split("\t")[0]): Decimal(row.split("\t")[1])
+            for row in snapshot.splitlines()}
 def total():
     return scalar("SELECT COALESCE(SUM(tong_tien_dong_gop),0) FROM v_tong_hop_dong_gop_tu_nguyen "
                   "WHERE id_ho=1 AND id_khoan_thu=2 AND id_ky_thu=3")
@@ -192,10 +196,17 @@ finally:
 # Kiểm tra key chéo cả hai chiều, bao gồm UUID viết hoa và viết thường.
 mandatory_body = {"receivableId": 2, "amount": 1, "paymentMethod": "CASH", "requestId": key.upper()}
 admin.call("POST", "/transactions", mandatory_body, expected=409, code="IDEMPOTENCY_CONFLICT")
+assert counters() == initial_counters, "Cross-type conflict changed mandatory counters"
 mk = newkey()
 mandatory = admin.call("POST", "/transactions", {**mandatory_body, "requestId": mk}, expected=201)
 admin.call("POST", route, body, key=mk.upper(), expected=409, code="IDEMPOTENCY_KEY_CONFLICT")
 assert tx_count(mk) == audit_count(mandatory["id"]) == 1
+# Chỉ giao dịch bắt buộc 1 đồng do chính bài test tạo được phép thay đổi bộ đếm.
+expected_counters = counter_values(initial_counters)
+expected_counters[2] += Decimal(1)
+assert counter_values(counters()) == expected_counters, "Unexpected mandatory counter delta"
+assert total() == initial_total + 300000
+print("PASS cross-type conflict + mandatory control delta exactly 1 VND")
 admin.call("GET", route + "/" + str(mandatory["id"]), expected=404, code="VOLUNTARY_CONTRIBUTION_NOT_FOUND")
 
 # Các GET dùng lọc và lịch sử hủy.
@@ -213,12 +224,49 @@ date_page = admin.call("GET", route + f"?fromDate={today}&toDate={today}&size=10
 assert i in [x["id"] for x in date_page["items"]]
 assert admin.call("GET", route + "?page=2147483647&size=1")["items"] == []
 
+# Các GET chung sử dụng keyword chính xác là transactionCode sinh duy nhất của giao dịch test.
 if a.with_documents:
+    voluntary_code = first["transactionCode"]
+    tx_query = "/transactions?feeType=VOLUNTARY&size=100&keyword=" + voluntary_code
+    mandatory_query = "/transactions?feeType=MANDATORY&size=100&keyword=" + voluntary_code
+
+    valid_txs = admin.call("GET", tx_query + "&status=VALID")["items"]
+    assert len(valid_txs) == 1
+    assert valid_txs[0]["id"] == i and valid_txs[0]["feeType"] == "VOLUNTARY"
+    assert valid_txs[0]["status"] == "VALID" and valid_txs[0]["receivableId"] is None
+    assert valid_txs[0]["amount"] == body["amount"] and valid_txs[0]["cancellation"] is None
+    assert admin.call("GET", tx_query + "&status=CANCELLED")["items"] == []
+    assert admin.call("GET", mandatory_query)["items"] == []
+    mandatory_txs = admin.call("GET", "/transactions?feeType=MANDATORY&status=VALID&size=100&keyword="
+                               + mandatory["transactionCode"])["items"]
+    assert len(mandatory_txs) == 1 and mandatory_txs[0]["id"] == mandatory["id"]
+    assert mandatory_txs[0]["receivableId"] == 2 and mandatory_txs[0]["amount"] == 1
+
+    def receivable_snapshot():
+        page = admin.call("GET", "/receivables?householdId=1&feeId=1&periodId=2&page=0&size=100")
+        rows = [row for row in page["items"] if row["id"] == 2]
+        assert len(rows) == 1, rows
+        row = rows[0]
+        amounts = tuple(Decimal(str(row[name])) for name in ("amountDue", "paidAmount", "remainingAmount"))
+        expected = sql("SELECT so_tien_phai_thu,so_tien_da_thu,so_tien_con_thieu "
+                       "FROM v_tong_hop_khoan_phai_thu WHERE id_khoan_phai_thu=2")
+        assert amounts == tuple(Decimal(value) for value in expected.split("\t")), (row, expected)
+        assert admin.call("GET", "/receivables?feeId=2&periodId=3&size=100")["items"] == []
+        return amounts
+
+    receivable_before = receivable_snapshot()
     receipt = admin.call("GET", f"/transactions/{i}/receipt")
     assert receipt["transactionId"] == i and receipt["receivableSummary"] is None
-    assert receipt["fee"]["type"] == "VOLUNTARY"
+    assert receipt["documentType"] == "PAYMENT_RECEIPT" and receipt["transactionStatus"] == "VALID"
+    assert receipt["fee"]["type"] == "VOLUNTARY" and receipt["transactionCode"] == voluntary_code
+    assert receipt["amount"] == body["amount"] and receipt["currency"] == "VND"
+    assert receipt["cancellation"] is None and receipt["amountInWords"]
+    assert receipt["collectedBy"]["id"] == first["collectedBy"]["id"]
+    receipt_before = receipt
     admin.call("GET", f"/transactions/{i}/receipt")
-    assert audit_count(i) == 1
+    assert audit_count(i) == 1 and tx_count(key) == 1
+    assert counter_values(counters()) == expected_counters
+    print("PASS shared GET VALID + receipt before cancellation + receivables")
 
 before_cancel = counters()
 admin.call("POST", f"/transactions/{i}/cancellations", {"reason": "US11 integration test"}, expected=201)
@@ -232,6 +280,21 @@ admin.call("POST", f"/transactions/{i}/cancellations", {"reason": "Repeat"}, exp
 if a.with_documents:
     receipt = admin.call("GET", f"/transactions/{i}/receipt")
     assert receipt["transactionStatus"] == "CANCELLED" and receipt["receivableSummary"] is None
-    txs = admin.call("GET", "/transactions?feeType=VOLUNTARY&status=CANCELLED&size=100")
-    assert i in [x["id"] for x in txs["items"]]
+    for name in ("transactionId", "transactionCode", "amount", "currency", "fee", "collectedBy", "amountInWords"):
+        assert receipt[name] == receipt_before[name], (name, receipt[name], receipt_before[name])
+    assert receipt["cancellation"]["reason"] == "US11 integration test"
+    assert receipt["cancellation"]["cancelledBy"]["id"] == first["collectedBy"]["id"]
+    txs = admin.call("GET", tx_query + "&status=CANCELLED")["items"]
+    assert len(txs) == 1 and txs[0]["id"] == i
+    assert txs[0]["feeType"] == "VOLUNTARY" and txs[0]["status"] == "CANCELLED"
+    assert txs[0]["receivableId"] is None and txs[0]["amount"] == body["amount"]
+    assert txs[0]["cancellation"]["reason"] == receipt["cancellation"]["reason"]
+    assert admin.call("GET", tx_query + "&status=VALID")["items"] == []
+    assert admin.call("GET", mandatory_query)["items"] == []
+    assert receivable_snapshot() == receivable_before
+    assert tx_count(key) == audit_count(i) == audit_count(i, "PAYMENT_CANCEL") == 1
+    print("PASS shared GET CANCELLED + receipt after cancellation + immutable receipt fields")
+assert counter_values(counters()) == expected_counters
+assert total() == initial_total + 200000
+print("PASS final mandatory counters unchanged except mandatory control payment of 1 VND")
 print("PASS all requested integration assertions; test records remain in disposable DB")
