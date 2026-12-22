@@ -1,6 +1,7 @@
 package com.bluemoon.backend.exception;
 
 import com.bluemoon.backend.dto.ApiErrorResponse;
+import jakarta.persistence.OptimisticLockException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -8,12 +9,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -42,6 +45,17 @@ public class GlobalExceptionHandler {
             .body(ApiErrorResponse.of("VALIDATION_ERROR", "Dữ liệu yêu cầu không đúng định dạng JSON."));
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String field = ex.getName() != null ? ex.getName() : "thamSo";
+        return ResponseEntity.badRequest()
+            .body(ApiErrorResponse.of(
+                "VALIDATION_ERROR",
+                "Tham số yêu cầu không đúng định dạng.",
+                Map.of(field, "Giá trị không hợp lệ.")
+            ));
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -52,6 +66,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleAuthentication(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(ApiErrorResponse.of("UNAUTHENTICATED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."));
+    }
+
+    @ExceptionHandler({ ObjectOptimisticLockingFailureException.class, OptimisticLockException.class })
+    public ResponseEntity<ApiErrorResponse> handleOptimisticLock(Exception ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiErrorResponse.of(
+                "CONCURRENT_MODIFICATION",
+                "Đăng ký đã được người khác cập nhật. Vui lòng tải lại dữ liệu trước khi tiếp tục."
+            ));
     }
 
     @ExceptionHandler(Exception.class)
