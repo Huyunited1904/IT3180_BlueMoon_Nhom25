@@ -42,12 +42,12 @@ const MENU_ITEMS = [
 ];
 
 const PAGE_TITLES = {
-  '/dashboard': 'Trang chính & Thống kê tài chính (US-16)',
-  '/households': 'Quản lý Hộ gia đình (US-04, US-15)',
-  '/residents': 'Cư dân & Biến động cư trú (US-05, US-06, US-07, US-15)',
-  '/fees': 'Khoản thu, Đóng góp & Chứng từ (US-08..14)',
-  '/users': 'Cấp tài khoản nội bộ (US-01 — Admin)',
-  '/profile': 'Thông tin tài khoản & Đổi mật khẩu (US-03)',
+  '/dashboard': 'Trang chính & Thống kê tài chính',
+  '/households': 'Quản lý Hộ gia đình',
+  '/residents': 'Cư dân & Biến động cư trú',
+  '/fees': 'Khoản thu, Đóng góp & Chứng từ',
+  '/users': 'Cấp tài khoản nội bộ',
+  '/profile': 'Thông tin tài khoản & Đổi mật khẩu',
   '/api-test': 'Kiểm tra kết nối React — Spring Boot — MySQL',
 };
 

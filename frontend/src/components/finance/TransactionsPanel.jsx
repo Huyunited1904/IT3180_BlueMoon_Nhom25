@@ -203,7 +203,7 @@ export default function TransactionsPanel({
       )}
 
       <div className="card">
-        <h3>Danh sách giao dịch thu tiền (GET /api/transactions)</h3>
+        <h3>Danh sách giao dịch thu tiền</h3>
 
         <form
           className="form-grid"

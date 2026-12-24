@@ -53,7 +53,7 @@ export default function DashboardPage() {
       setStats(null);
       setStatsError(
         err?.message ||
-          'Không thể tải số liệu thống kê tài chính (GET /api/financial-statistics).'
+          'Không thể tải số liệu thống kê tài chính.'
       );
     } finally {
       if (!controller.signal.aborted) setStatsLoading(false);
@@ -117,7 +117,7 @@ export default function DashboardPage() {
 
       {canViewReport ? (
         <div className="card">
-          <h3>Thống kê tài chính (US-16 — GET /api/financial-statistics)</h3>
+          <h3>Thống kê tài chính</h3>
           <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
             Tổng hợp trực tiếp từ backend (không cộng từ trang danh sách, không
             tính giao dịch đã hủy, tách riêng phí bắt buộc và đóng góp tự
@@ -264,7 +264,7 @@ export default function DashboardPage() {
         </div>
       ) : (
         <div className="alert alert-info">
-          Thống kê tài chính (US-16) yêu cầu quyền <code>REPORT_VIEW</code>. Bạn
+          Thống kê tài chính yêu cầu quyền <code>REPORT_VIEW</code>. Bạn
           có thể sử dụng các lối tắt quản lý Hộ gia đình và Cư dân ở trên.
         </div>
       )}

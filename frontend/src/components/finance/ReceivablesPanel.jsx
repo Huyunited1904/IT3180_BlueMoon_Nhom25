@@ -178,7 +178,7 @@ export default function ReceivablesPanel({
     <div>
       {canConfig ? (
         <div className="card">
-          <h3>Lập khoản phải thu mới (POST /api/receivables)</h3>
+          <h3>Lập khoản phải thu mới</h3>
           {submitSuccess && (
             <div className="alert alert-success">{submitSuccess}</div>
           )}
@@ -270,7 +270,7 @@ export default function ReceivablesPanel({
       )}
 
       <div className="card">
-        <h3>Danh sách khoản phải thu (GET /api/receivables)</h3>
+        <h3>Danh sách khoản phải thu</h3>
 
         <form
           className="form-grid"
