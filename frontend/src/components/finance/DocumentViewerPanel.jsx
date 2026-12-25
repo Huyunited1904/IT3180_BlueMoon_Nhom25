@@ -124,7 +124,7 @@ export default function DocumentViewerPanel({ initialRequest }) {
   return (
     <div>
       <div className="card no-print">
-        <h3>Xem &amp; In chứng từ (GET /api/receivables/{'{id}'}/notice &amp; /api/transactions/{'{id}'}/receipt)</h3>
+        <h3>Xem &amp; In chứng từ</h3>
         <form
           className="form-grid"
           onSubmit={(e) => {
@@ -143,8 +143,8 @@ export default function DocumentViewerPanel({ initialRequest }) {
                 setError('');
               }}
             >
-              <option value="notice">Thông báo thu tiền (US-12)</option>
-              <option value="receipt">Biên nhận thu tiền (US-13)</option>
+              <option value="notice">Thông báo thu tiền</option>
+              <option value="receipt">Biên nhận thu tiền</option>
             </select>
           </div>
           <div className="field">
@@ -176,7 +176,7 @@ export default function DocumentViewerPanel({ initialRequest }) {
                   setError('');
                 }}
               >
-                Xem bản mẫu (Mock)
+                Xem bản mẫu
               </button>
               <button
                 type="button"

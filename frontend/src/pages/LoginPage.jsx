@@ -159,7 +159,7 @@ export default function LoginPage() {
             gap: 8,
           }}
         >
-          <span>Không hỗ trợ đăng ký công khai (US-01).</span>
+          <span>Không hỗ trợ đăng ký công khai.</span>
           <Link to="/api-test">Kiểm tra kết nối API</Link>
         </div>
       </div>

@@ -252,8 +252,8 @@ export default function HouseholdsPage() {
           <div className="toolbar-row" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>
               {editingHousehold
-                ? `Cập nhật hộ gia đình ${editingHousehold.householdCode} (PUT /api/households/${editingHousehold.id})`
-                : 'Tạo hộ gia đình mới (POST /api/households)'}
+                ? `Cập nhật hộ gia đình ${editingHousehold.householdCode}`
+                : 'Tạo hộ gia đình mới'}
             </h3>
             {editingHousehold && (
               <button
@@ -481,7 +481,7 @@ export default function HouseholdsPage() {
       )}
 
       <div className="card">
-        <h3>Danh sách hộ gia đình (GET /api/households)</h3>
+        <h3>Danh sách hộ gia đình</h3>
 
         <form
           className="form-grid"

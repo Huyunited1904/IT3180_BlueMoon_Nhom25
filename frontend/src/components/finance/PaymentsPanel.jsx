@@ -315,21 +315,21 @@ export default function PaymentsPanel({
             className={`btn ${paySubTab === 'mandatory' ? 'btn-primary' : ''}`}
             onClick={() => setPaySubTab('mandatory')}
           >
-            Thu phí bắt buộc (US-10)
+            Thu phí bắt buộc
           </button>
           <button
             type="button"
             className={`btn ${paySubTab === 'voluntary' ? 'btn-primary' : ''}`}
             onClick={() => setPaySubTab('voluntary')}
           >
-            Đóng góp tự nguyện (US-11)
+            Đóng góp tự nguyện
           </button>
         </div>
       </div>
 
       {paySubTab === 'mandatory' && (
         <div className="card">
-          <h3>Ghi nhận thu phí bắt buộc (POST /api/transactions)</h3>
+          <h3>Ghi nhận thu phí bắt buộc</h3>
           {!canRecord ? (
             <div className="alert alert-info" style={{ marginBottom: 0 }}>
               Tài khoản hiện tại không có quyền ghi nhận thu tiền (
@@ -338,8 +338,7 @@ export default function PaymentsPanel({
           ) : (
             <>
               <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-                Chỉ nhận <strong>số nguyên đồng VND</strong>. Khóa{' '}
-                <code>requestId</code> hiện tại: <code>{mandRequestId}</code>.
+                Chỉ nhận <strong>số nguyên đồng VND</strong>.
               </p>
 
               {mandSuccess && (
@@ -466,11 +465,9 @@ export default function PaymentsPanel({
                       }
                       disabled={mandSubmitting || mandUncertain}
                     >
-                      <option value="CASH">Tiền mặt (CASH)</option>
-                      <option value="BANK_TRANSFER">
-                        Chuyển khoản (BANK_TRANSFER)
-                      </option>
-                      <option value="OTHER">Khác (OTHER)</option>
+                      <option value="CASH">Tiền mặt</option>
+                      <option value="BANK_TRANSFER">Chuyển khoản</option>
+                      <option value="OTHER">Khác</option>
                     </select>
                   </div>
 
@@ -537,9 +534,7 @@ export default function PaymentsPanel({
       {paySubTab === 'voluntary' && (
         <div>
           <div className="card">
-            <h3>
-              Ghi nhận đóng góp tự nguyện (POST /api/voluntary-contributions)
-            </h3>
+            <h3>Ghi nhận đóng góp tự nguyện</h3>
             {!canRecord ? (
               <div className="alert alert-info" style={{ marginBottom: 0 }}>
                 Tài khoản hiện tại không có quyền ghi nhận đóng góp (
@@ -548,9 +543,7 @@ export default function PaymentsPanel({
             ) : (
               <>
                 <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-                  Chỉ nhận <strong>số nguyên đồng VND</strong>; gửi khóa qua
-                  header <code>Idempotency-Key: {volIdempotencyKey}</code>{' '}
-                  (không gửi <code>requestId</code> trong body).
+                  Chỉ nhận <strong>số nguyên đồng VND</strong>.
                 </p>
 
                 {volSuccess && (
@@ -704,11 +697,9 @@ export default function PaymentsPanel({
                         }
                         disabled={volSubmitting || volUncertain}
                       >
-                        <option value="CASH">Tiền mặt (CASH)</option>
-                        <option value="BANK_TRANSFER">
-                          Chuyển khoản (BANK_TRANSFER)
-                        </option>
-                        <option value="OTHER">Khác (OTHER)</option>
+                        <option value="CASH">Tiền mặt</option>
+                        <option value="BANK_TRANSFER">Chuyển khoản</option>
+                        <option value="OTHER">Khác</option>
                       </select>
                     </div>
 
@@ -771,9 +762,7 @@ export default function PaymentsPanel({
           </div>
 
           <div className="card">
-            <h3>
-              Danh sách đóng góp tự nguyện (GET /api/voluntary-contributions)
-            </h3>
+            <h3>Danh sách đóng góp tự nguyện</h3>
 
             {volListError && (
               <div className="alert alert-danger">

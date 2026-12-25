@@ -221,8 +221,8 @@ export default function ResidentProfilesPanel({ onOpenHistoryForResident }) {
           <div className="toolbar-row" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>
               {editingResident
-                ? `Cập nhật cư dân ${editingResident.residentCode} (PUT /api/residents/${editingResident.id})`
-                : 'Tạo hồ sơ cư dân mới (POST /api/residents)'}
+                ? `Cập nhật cư dân ${editingResident.residentCode}`
+                : 'Tạo hồ sơ cư dân mới'}
             </h3>
             {editingResident && (
               <button
@@ -239,7 +239,7 @@ export default function ResidentProfilesPanel({ onOpenHistoryForResident }) {
           {!editingResident && (
             <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
               Có thể để trống Hộ gia đình để tạo hồ sơ nhân thân chưa có hộ cư
-              trú chính (phục vụ đăng ký Tạm trú US-07).
+              trú chính (phục vụ đăng ký Tạm trú).
             </p>
           )}
 
@@ -429,7 +429,7 @@ export default function ResidentProfilesPanel({ onOpenHistoryForResident }) {
       )}
 
       <div className="card">
-        <h3>Danh sách cư dân (GET /api/residents)</h3>
+        <h3>Danh sách cư dân</h3>
 
         <form
           className="form-grid"

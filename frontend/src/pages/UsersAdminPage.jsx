@@ -94,7 +94,7 @@ export default function UsersAdminPage() {
   return (
     <div>
       <div className="card">
-        <h2>Cấp tài khoản nội bộ (US-01 — POST /api/users)</h2>
+        <h2>Cấp tài khoản nội bộ</h2>
         <p style={{ color: '#475569', marginTop: 0 }}>
           Chỉ Quản trị viên có quyền <code>USER_MANAGE</code> mới được cấp tài
           khoản mới. Mật khẩu ban đầu được băm bằng BCrypt tại backend và không

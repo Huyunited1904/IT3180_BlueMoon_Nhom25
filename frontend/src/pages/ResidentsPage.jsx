@@ -512,28 +512,28 @@ export default function ResidentsPage() {
             className={`btn ${activeTab === 'profiles' ? 'btn-primary' : ''}`}
             onClick={() => setActiveTab('profiles')}
           >
-            Hồ sơ cư dân (US-05)
+            Hồ sơ cư dân
           </button>
           <button
             type="button"
             className={`btn ${activeTab === 'movements' ? 'btn-primary' : ''}`}
             onClick={() => setActiveTab('movements')}
           >
-            Chuyển đến / Chuyển đi (US-06)
+            Chuyển đến / Chuyển đi
           </button>
           <button
             type="button"
             className={`btn ${activeTab === 'temporary' ? 'btn-primary' : ''}`}
             onClick={() => setActiveTab('temporary')}
           >
-            Tạm trú / Tạm vắng (US-07)
+            Tạm trú / Tạm vắng
           </button>
           <button
             type="button"
             className={`btn ${activeTab === 'history' ? 'btn-primary' : ''}`}
             onClick={() => setActiveTab('history')}
           >
-            Lịch sử cư trú (US-15)
+            Lịch sử cư trú
           </button>
         </div>
       </div>
@@ -720,7 +720,7 @@ export default function ResidentsPage() {
 
           {canWrite ? (
             <div className="card">
-              <h3>Tạo đăng ký Tạm trú / Tạm vắng (POST /api/temporary-residences)</h3>
+              <h3>Tạo đăng ký Tạm trú / Tạm vắng</h3>
 
               {tempSubmitSuccess && (
                 <div className="alert alert-success">{tempSubmitSuccess}</div>
@@ -899,7 +899,7 @@ export default function ResidentsPage() {
           )}
 
           <div className="card">
-            <h3>Danh sách Tạm trú / Tạm vắng (GET /api/temporary-residences)</h3>
+            <h3>Danh sách Tạm trú / Tạm vắng</h3>
 
             <form
               className="form-grid"
@@ -1133,14 +1133,7 @@ export default function ResidentsPage() {
             </div>
           ) : (
             <div className="card">
-              <h3>
-                Ghi nhận Chuyển đến / Chuyển đi (US-06 —{' '}
-                <code>
-                  POST /api/residents/{'{residentId}'}/
-                  {moveMode === 'move-in' ? 'move-ins' : 'move-outs'}
-                </code>
-                )
-              </h3>
+              <h3>Ghi nhận Chuyển đến / Chuyển đi</h3>
 
               <div className="btn-row" style={{ marginBottom: 14 }}>
                 <button
@@ -1323,7 +1316,7 @@ export default function ResidentsPage() {
       {/* ==================== TAB 4: LỊCH SỬ BIẾN ĐỘNG CƯ TRÚ (US-15) ==================== */}
       {activeTab === 'history' && (
         <div className="card">
-          <h3>Lịch sử biến động cư trú (US-15)</h3>
+          <h3>Lịch sử biến động cư trú</h3>
 
           <form
             className="form-grid"

@@ -79,13 +79,13 @@ export default function ProfilePage() {
             gap: 10,
           }}
         >
-          <h2 style={{ marginBottom: 8 }}>Thông tin tài khoản (US-03)</h2>
+          <h2 style={{ marginBottom: 8 }}>Thông tin tài khoản</h2>
           <button
             type="button"
             className="btn"
             onClick={() => refreshSession()}
           >
-            Tải lại từ GET /api/users/me
+            Tải lại thông tin
           </button>
         </div>
 
@@ -133,7 +133,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="card">
-        <h3>Đổi mật khẩu (PUT /api/users/me/password)</h3>
+        <h3>Đổi mật khẩu</h3>
         {successMsg && <div className="alert alert-success">{successMsg}</div>}
         {errorMsg && <div className="alert alert-danger">{errorMsg}</div>}
 

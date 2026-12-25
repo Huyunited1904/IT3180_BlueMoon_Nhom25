@@ -38,16 +38,16 @@ const MENU_ITEMS = [
     requiredPermissions: ['USER_MANAGE'],
   },
   { to: '/profile', label: 'Tài khoản & Mật khẩu', authOnly: true },
-  { to: '/api-test', label: 'Thử gọi API (Health)', authOnly: false },
+  { to: '/api-test', label: 'Trạng thái hệ thống', authOnly: false },
 ];
 
 const PAGE_TITLES = {
-  '/dashboard': 'Trang chính & Thống kê tài chính (US-16)',
-  '/households': 'Quản lý Hộ gia đình (US-04, US-15)',
-  '/residents': 'Cư dân & Biến động cư trú (US-05, US-06, US-07, US-15)',
-  '/fees': 'Khoản thu, Đóng góp & Chứng từ (US-08..14)',
-  '/users': 'Cấp tài khoản nội bộ (US-01 — Admin)',
-  '/profile': 'Thông tin tài khoản & Đổi mật khẩu (US-03)',
+  '/dashboard': 'Trang chính & Thống kê tài chính',
+  '/households': 'Quản lý Hộ gia đình',
+  '/residents': 'Cư dân & Biến động cư trú',
+  '/fees': 'Khoản thu, Đóng góp & Chứng từ',
+  '/users': 'Cấp tài khoản nội bộ',
+  '/profile': 'Thông tin tài khoản & Đổi mật khẩu',
   '/api-test': 'Kiểm tra kết nối React — Spring Boot — MySQL',
 };
 
@@ -162,10 +162,8 @@ export default function Layout() {
           </div>
 
           <div className="topbar-meta">
-            {isMockAuth ? (
-              <span className="badge badge-warn">Auth: Mock</span>
-            ) : (
-              <span className="badge badge-success">Auth: API thật</span>
+            {isMockAuth && (
+              <span className="badge badge-warn">Chế độ thử nghiệm</span>
             )}
 
             {isAuthenticated ? (

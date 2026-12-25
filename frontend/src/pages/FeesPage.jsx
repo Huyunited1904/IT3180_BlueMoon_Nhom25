@@ -737,7 +737,7 @@ export default function FeesPage() {
         <div>
           {canConfigFee ? (
             <div className="card">
-              <h3>Tạo khoản thu mới (POST /api/fees)</h3>
+              <h3>Tạo khoản thu mới</h3>
               {feeSubmitSuccess && (
                 <div className="alert alert-success">{feeSubmitSuccess}</div>
               )}
@@ -878,7 +878,7 @@ export default function FeesPage() {
           )}
 
           <div className="card">
-            <h3>Danh sách khoản thu (GET /api/fees)</h3>
+            <h3>Danh sách khoản thu</h3>
 
             <form
               className="form-grid"
@@ -1093,7 +1093,7 @@ export default function FeesPage() {
       {activeTab === 'periods' && (
         <div>
           <div className="card">
-            <h3>Chọn khoản thu (nạp từ GET /api/fees)</h3>
+            <h3>Chọn khoản thu</h3>
 
             {selectorError && (
               <div className="alert alert-danger">
@@ -1202,12 +1202,7 @@ export default function FeesPage() {
 
           {canConfigFee ? (
             <div className="card">
-              <h3>
-                Tạo kỳ / đợt thu mới{' '}
-                {selectedFee
-                  ? `(POST /api/fees/${selectedFee.id}/periods)`
-                  : ''}
-              </h3>
+              <h3>Tạo kỳ / đợt thu mới</h3>
 
               {selectedFee && !selectedFee.active && (
                 <div className="alert alert-danger">
@@ -1441,10 +1436,8 @@ export default function FeesPage() {
 
           <div className="card">
             <h3>
-              Danh sách kỳ thu{' '}
-              {selectedFee
-                ? `của "${selectedFee.name}" (GET /api/fees/${selectedFee.id}/periods)`
-                : ''}
+              Danh sách kỳ thu
+              {selectedFee ? ` của "${selectedFee.name}"` : ''}
             </h3>
 
             <form
