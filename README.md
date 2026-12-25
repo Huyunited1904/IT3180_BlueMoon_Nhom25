@@ -1,168 +1,247 @@
 # BlueMoon — Quản lý cư dân và thu phí chung cư
 
-**Bài tập lớn môn Nhập môn Công nghệ phần mềm — IT3180**  
-**Nhóm thực hiện: Nhóm 25**
+Bài tập lớn môn **Nhập môn Công nghệ phần mềm — IT3180**, **Nhóm 25**.
 
-BlueMoon là ứng dụng web nội bộ hỗ trợ Ban quản trị chung cư quản lý thông tin hộ gia đình, cư dân và hoạt động thu phí. Hệ thống tập trung dữ liệu, hỗ trợ tra cứu lịch sử và theo dõi số tiền phải thu, đã thu, còn thiếu của từng hộ.
+BlueMoon là ứng dụng web nội bộ hỗ trợ Ban quản trị và nhân sự được phân quyền quản lý hộ gia đình, cư dân, biến động cư trú và hoạt động thu phí chung cư.
 
-## 1. Mục tiêu dự án
+## 1. Chức năng chính
 
-- Quản lý thống nhất hồ sơ hộ gia đình, cư dân và biến động cư trú.
-- Hỗ trợ thiết lập khoản thu, kỳ thu và tính phí theo diện tích căn hộ.
-- Ghi nhận từng lần đóng tiền, phân biệt phí bắt buộc với đóng góp tự nguyện.
-- Cung cấp thông báo thu tiền, biên nhận và thống kê phục vụ đối chiếu.
-- Kiểm soát quyền truy cập, bảo vệ dữ liệu và lưu nhật ký thay đổi quan trọng.
+- Cấp tài khoản nội bộ, đăng nhập, đăng xuất và đổi mật khẩu.
+- Quản lý hồ sơ hộ gia đình, căn hộ và cư dân.
+- Ghi nhận chuyển đến, chuyển đi, tạm trú, tạm vắng và tra cứu lịch sử.
+- Thiết lập khoản thu, kỳ thu và lập khoản phải thu theo hộ.
+- Ghi nhận phí bắt buộc theo từng lần nộp; quản lý đóng góp tự nguyện riêng.
+- Xem, in thông báo thu tiền và biên nhận.
+- Hủy giao dịch ghi nhầm kèm lý do, giữ lịch sử xử lý.
+- Thống kê số phải thu, đã thu, còn thiếu và đóng góp tự nguyện.
+- Kiểm tra quyền truy cập và ghi nhật ký các thao tác quan trọng.
+
+Phạm vi v1.0 gồm **11 yêu cầu chức năng thô, 16 User Story và 7 yêu cầu phi chức năng**.
+
+Các quy tắc chính:
+
+- Không lập trùng khoản phải thu cho cùng hộ, khoản thu và kỳ thu.
+- Số tiền nộp phải là số nguyên đồng dương, không vượt số còn thiếu.
+- Gửi lại cùng khóa chống trùng không tạo thêm giao dịch.
+- Hủy giao dịch phải có lý do và giữ lịch sử.
+- Đóng góp tự nguyện được thống kê riêng, không phát sinh công nợ cho hộ không tham gia.
+
+Ngoài phạm vi v1.0: cổng cư dân, thanh toán trực tuyến, phí gửi xe và thu hộ điện, nước, internet.
 
 ## 2. Thành viên
 
-| Họ và tên | MSSV | Trách nhiệm chính |
+| Họ và tên | MSSV | Phần việc chính |
 |---|---|---|
-| Nguyễn Quang Huy | 202416517 | Phụ trách chính; kiến trúc, thiết kế API, tính phí, thu phí bắt buộc, hủy giao dịch và tích hợp MVP |
-| Bùi Văn Thăng | 202416606 | Phụ chính; thiết kế dữ liệu thu phí, quản lý khoản thu, thống kê và hỗ trợ tích hợp |
-| Nguyễn Hoàng Nhật Huy | 202416521 | Thiết lập backend, tài khoản, xác thực, phân quyền và nhật ký |
-| Đỗ Duy Hưng | 202416511 | Quản lý hộ–cư dân, tổng hợp thiết kế CSDL, script SQL, sao lưu và phục hồi |
-| Nguyễn Trần Tuấn Kiệt | 202416257 | Thiết lập frontend, giao diện, biến động cư trú, đóng góp tự nguyện và chứng từ |
+| Nguyễn Quang Huy | 202416517 | Trưởng nhóm; tổng hợp yêu cầu, kế hoạch, thiết kế API; Backend khoản/kỳ thu, lập phải thu, ghi thu, hủy giao dịch, thống kê và tích hợp |
+| Bùi Văn Thăng | 202416606 | Đồng phụ trách; dữ liệu nghiệp vụ, truy vấn tài chính, đóng góp tự nguyện, chứng từ và kiểm thử |
+| Nguyễn Hoàng Nhật Huy | 202416521 | Backend xác thực, phân quyền, nhật ký và nghiệp vụ cư trú |
+| Đỗ Duy Hưng | 202416511 | Backend hộ gia đình, cư dân, tra cứu; script SQL và hướng dẫn sao lưu, phục hồi |
+| Nguyễn Trần Tuấn Kiệt | 202416257 | Frontend React, kết nối API và kiểm thử giao diện |
 
-Cả nhóm tham gia review, kiểm thử chéo, cập nhật tài liệu và sửa lỗi theo phần việc phụ trách. Phân công chi tiết được quản lý trong WBS và kế hoạch tuần.
+Các thành viên phối hợp rà soát, tích hợp, kiểm thử chéo và hoàn thiện tài liệu.
 
-## 3. Phạm vi v1.0
+## 3. Công nghệ và cấu trúc
 
-Bộ yêu cầu gồm **11 yêu cầu chức năng thô, 7 yêu cầu phi chức năng và 16 User Story**, được tổ chức thành **5 Epic và 16 Feature**.
+- **Frontend:** React 18, JavaScript, Vite 5.
+- **Backend:** Java 17, Spring Boot, Spring Security, Spring Data JPA.
+- **Cơ sở dữ liệu:** MySQL 8.0.16 trở lên.
+- **Xác thực:** session phía máy chủ, cookie phiên và CSRF token; phân quyền được kiểm tra tại Backend.
 
-| Nhóm chức năng | Nội dung |
+| Thư mục | Nội dung |
 |---|---|
-| Tài khoản và phân quyền | Cấp tài khoản nội bộ, gán quyền, đăng nhập, đăng xuất, xem thông tin cá nhân và đổi mật khẩu |
-| Hộ gia đình và cư dân | Thêm, cập nhật hồ sơ hộ, thông tin căn hộ, chủ hộ, diện tích và thành viên |
-| Biến động cư trú | Ghi nhận chuyển đến, chuyển đi, tạm trú, tạm vắng và lưu lịch sử |
-| Khoản thu và tính phí | Thiết lập khoản thu, kỳ hoặc đợt thu, hạn đóng, đơn giá và danh sách phải thu |
-| Thu tiền và giao dịch | Ghi nhận phí bắt buộc, đóng góp tự nguyện và hủy giao dịch ghi nhầm |
-| Chứng từ | Xem và in thông báo thu tiền, biên nhận |
-| Tra cứu và thống kê | Tìm hồ sơ, xem lịch sử và tổng hợp số phải thu, đã thu, còn thiếu |
+| `frontend/` | Giao diện React và mã gọi API |
+| `backend/` | Backend Spring Boot, Maven Wrapper và kiểm thử |
+| `database/` | Script SQL xác thực, phân quyền và các script liên quan |
+| `bluemoon_sql/` | Schema nghiệp vụ, quan hệ cư trú, dữ liệu mẫu và SQL kiểm thử |
+| `docs/` | Tài liệu thiết kế, API, bàn giao và minh chứng kiểm thử |
 
-### Quy tắc nghiệp vụ chính
+## 4. Yêu cầu môi trường
 
-- Tài khoản do người quản trị cấp; không có đăng ký công khai.
-- Phí dịch vụ và phí quản lý được tính theo diện tích căn hộ và đơn giá của kỳ thu.
-- Không lập trùng khoản phải thu cho cùng hộ, khoản thu và kỳ thu.
-- Phí bắt buộc cho phép đóng nhiều lần; số tiền mỗi lần phải dương và không vượt số còn thiếu.
-- Đóng góp tự nguyện được thống kê riêng, không phát sinh nợ cho hộ không tham gia.
-- Hủy giao dịch phải có lý do, giữ lịch sử và cập nhật lại số liệu liên quan.
-- In lại biên nhận không tạo thêm giao dịch.
-- Thay đổi diện tích hoặc đơn giá không tự làm thay đổi khoản phải thu đã xác lập của kỳ cũ.
+- JDK 17.
+- Node.js 20 và npm.
+- MySQL 8.0.16 trở lên.
+- MySQL Workbench để chạy các script SQL.
+- Trình duyệt Chrome, Edge hoặc Firefox.
+- Kết nối Internet để tải thư viện lần đầu.
 
-### Ngoài phạm vi v1.0
+Backend sử dụng Maven Wrapper đi kèm, không cần cài Maven riêng.
 
-- Cổng sử dụng riêng dành cho cư dân.
-- Thanh toán trực tuyến và đối soát ngân hàng tự động.
-- Quản lý phương tiện, phí gửi xe và thu hộ điện, nước, internet.
+Các lệnh bên dưới sử dụng **Windows PowerShell**. Mở terminal tại thư mục gốc mã nguồn, nơi chứa `backend/` và `frontend/`.
 
-## 4. Công nghệ và kiến trúc
+## 5. Cài đặt và chạy ứng dụng
 
-| Thành phần | Công nghệ |
+### Bước 1: Khởi tạo cơ sở dữ liệu
+
+Bật MySQL và kết nối bằng MySQL Workbench với tài khoản có quyền tạo database, bảng và trigger.
+
+Trên môi trường mới, chạy toàn bộ từng file theo đúng thứ tự:
+
+1. `database/auth_audit.sql`
+2. `bluemoon_sql/01_bluemoon_schema.sql`
+3. `bluemoon_sql/03_bluemoon_quan_he_cu_tru.sql`
+4. `bluemoon_sql/02_bluemoon_seed_mvp.sql`
+
+Các script tạo database `bluemoon`, cấu trúc bảng, tài khoản và dữ liệu mẫu.
+
+Dừng nếu có lỗi SQL. Không chạy lại bộ khởi tạo trên database có dữ liệu cần giữ. Không cần chạy `bluemoon_test.sql` khi chỉ cài đặt để dùng thử.
+
+### Bước 2: Cấu hình Backend
+
+Trong thư mục `backend/src/main/resources/`, sao chép:
+
+```text
+application-local.properties.example
+```
+
+thành:
+
+```text
+application-local.properties
+```
+
+Thay nội dung file mới bằng cấu hình sau và điền đúng tài khoản MySQL trên máy:
+
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/bluemoon?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
+spring.datasource.username=TEN_DANG_NHAP_MYSQL
+spring.datasource.password=MAT_KHAU_MYSQL
+```
+
+- Thay `TEN_DANG_NHAP_MYSQL` và `MAT_KHAU_MYSQL` bằng thông tin thực tế.
+- Nếu MySQL dùng cổng khác, thay `3306`.
+- Giữ toàn bộ URL trên một dòng.
+- Không thêm chú thích sau mật khẩu.
+- Không đưa cấu hình chứa mật khẩu cá nhân lên Git.
+
+### Bước 3: Chạy Backend
+
+Mở PowerShell tại thư mục gốc dự án:
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Backend mặc định chạy tại:
+
+```text
+http://localhost:8080
+```
+
+Kiểm tra kết nối tại:
+
+```text
+http://localhost:8080/api/health
+```
+
+Khi kết nối thành công, phản hồi có `status` và `database` đều là `UP`.
+
+Giữ terminal Backend hoạt động.
+
+### Bước 4: Cấu hình và chạy Frontend
+
+Mở terminal thứ hai tại thư mục gốc dự án:
+
+```powershell
+cd frontend
+Copy-Item .env.example .env
+```
+
+Kiểm tra nội dung `frontend/.env`:
+
+```env
+VITE_API_BASE_URL=http://localhost:8080
+VITE_AUTH_MODE=api
+```
+
+Tiếp tục trong thư mục `frontend/`:
+
+```powershell
+npm ci
+npm run dev
+```
+
+Mở trang đăng nhập:
+
+```text
+http://localhost:5173/login
+```
+
+Nếu Vite thông báo cổng khác, mở đúng địa chỉ trong terminal. Giữ MySQL, Backend và Frontend cùng hoạt động.
+
+**Trên macOS/Linux:** dùng `./mvnw spring-boot:run` để chạy Backend và `cp .env.example .env` để sao chép cấu hình Frontend.
+
+### Build Frontend
+
+Trong thư mục `frontend/`:
+
+```powershell
+npm run build
+```
+
+Kết quả được tạo trong `frontend/dist/`. Lệnh build không tự khởi chạy web.
+
+Để xem bản build:
+
+```powershell
+npm run preview
+```
+
+Mở địa chỉ terminal hiển thị, mặc định:
+
+```text
+http://localhost:4173
+```
+
+Backend và MySQL vẫn cần hoạt động.
+
+## 6. Tài khoản chạy thử
+
+Sau khi nạp dữ liệu mẫu trên database mới, các tài khoản dưới đây dùng chung mật khẩu:
+
+```text
+BlueMoon@123
+```
+
+| Tên đăng nhập | Vai trò / trạng thái | Nội dung chạy thử |
+|---|---|---|
+| `admin` | Quản trị viên | Thử các chức năng được cấp quyền, cấp tài khoản và xem nhật ký |
+| `qlcudan01` | Quản lý cư dân | Quản lý hộ, cư dân và biến động cư trú |
+| `thuphi01` | Người thu phí | Tra cứu công nợ, ghi nhận thu tiền và xem chứng từ |
+| `locked01` | Tài khoản bị khóa | Kiểm tra từ chối đăng nhập |
+
+Các tài khoản này chỉ dành cho môi trường chạy thử. Nếu đã đổi mật khẩu trên database hiện tại, sử dụng mật khẩu mới.
+
+## 7. Luồng chạy thử
+
+Sử dụng dữ liệu thử và đăng nhập bằng tài khoản `admin`:
+
+1. Mở trang thống kê, hộ gia đình, cư dân và các tab thu phí; kiểm tra dữ liệu tải được.
+2. Chọn một khoản phải thu còn nợ, ghi lại số còn thiếu ban đầu.
+3. Ghi nhận một khoản tiền nguyên đồng dương nhỏ hơn số còn thiếu.
+4. Kiểm tra số còn thiếu giảm đúng số tiền vừa nộp.
+5. Mở biên nhận, đối chiếu hộ và số tiền của giao dịch vừa tạo.
+6. Hủy giao dịch thử, nhập lý do và kiểm tra số còn thiếu trở về giá trị ban đầu.
+7. Đăng xuất.
+
+Có thể đăng nhập `qlcudan01` để kiểm tra quyền truy cập: tài khoản quản lý cư dân không được sử dụng các chức năng tài chính ngoài quyền được cấp.
+
+## 8. Kiểm thử và giới hạn
+
+- Kết quả kiểm thử cần gắn với đúng phiên bản mã nguồn, môi trường và dữ liệu đã chạy.
+- Build thành công và kiểm tra nhanh không thay thế toàn bộ kiểm thử chức năng và phi chức năng.
+- Các bộ kiểm thử có thể trùng phạm vi; không cộng số lượng giữa các bộ để tính một tỷ lệ đạt chung.
+- Chưa khẳng định đáp ứng đầy đủ tải mục tiêu và toàn bộ yêu cầu phi chức năng.
+- Xem báo cáo dự án và các minh chứng trong `docs/testing/` để biết phạm vi đã kiểm tra.
+
+## 9. Lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
 |---|---|
-| Frontend | React, JavaScript, HTML, CSS |
-| Backend | Java, Spring Boot |
-| Truy cập dữ liệu | Spring Data JPA, Hibernate |
-| Cơ sở dữ liệu | MySQL |
-| Quản lý mã nguồn | Git, GitHub |
-| Kiểm tra API | Postman |
-
-Phiên bản công nghệ và công cụ build sẽ được bổ sung sau khi nhóm thống nhất.
-
-React trao đổi dữ liệu với Spring Boot qua HTTP API. Backend kiểm tra quyền, xử lý nghiệp vụ và truy cập MySQL; frontend không kết nối trực tiếp với cơ sở dữ liệu.
-
-Backend được tổ chức theo các lớp:
-
-| Thành phần | Trách nhiệm |
-|---|---|
-| Controller | Tiếp nhận request, kiểm tra dữ liệu đầu vào và trả response |
-| Service | Xử lý nghiệp vụ và điều phối transaction |
-| Repository | Truy vấn và lưu dữ liệu |
-| Entity | Ánh xạ dữ liệu với các bảng trong CSDL |
-| DTO | Biểu diễn dữ liệu đầu vào và đầu ra của API |
-
-Thiết kế xác thực sử dụng **session phía backend** và cookie phiên. Quyền truy cập được kiểm tra tại backend đối với từng thao tác được bảo vệ.
-
-## 5. Tổ chức repository
-
-Các thư mục được bổ sung theo tiến độ triển khai.
-
-| Đường dẫn | Nội dung |
-|---|---|
-| `frontend/` | Mã nguồn React và kiểm thử frontend |
-| `backend/` | Mã nguồn Spring Boot và kiểm thử backend |
-| `database/` | Script tạo bảng, thay đổi cấu trúc và dữ liệu mẫu |
-| `docs/requirements/` | Tài liệu yêu cầu, tiêu chí chấp nhận và bảng truy vết |
-| `docs/planning/` | Kế hoạch, phân công, tiến độ và quản lý rủi ro |
-| `docs/design/` | Kiến trúc, ERD, thiết kế API và giao diện |
-| `README.md` | Giới thiệu dự án và hướng dẫn làm việc chung |
-
-## 6. Kế hoạch và trạng thái
-
-Nhóm đã xây dựng bộ tài liệu yêu cầu và kế hoạch dự án. Giai đoạn triển khai bắt đầu từ **09/11/2026**.
-
-Tuần **09–15/11/2026** tập trung vào:
-
-- Rà soát yêu cầu và thống nhất các quyết định thiết kế.
-- Hoàn thiện kiến trúc, thiết kế CSDL, API và giao diện.
-- Khởi tạo frontend, backend và cấu hình kết nối MySQL.
-- Chuẩn bị script tạo bảng, dữ liệu mẫu và hướng dẫn chạy.
-- Kiểm tra kết nối React–Spring Boot–MySQL trên máy các thành viên.
-
-Các mốc Sprint, MVP và bàn giao sẽ được rà soát theo thời điểm bắt đầu thực tế, nguồn lực và hạn nộp học phần.
-
-Các chức năng trong README mô tả phạm vi phát triển. Tiến độ hoàn thành được cập nhật theo kết quả triển khai, review và kiểm thử thực tế.
-
-## 7. Thiết lập môi trường
-
-Hướng dẫn cài đặt và lệnh chạy từng thành phần sẽ được bổ sung khi bộ khung dự án sẵn sàng.
-
-Nguyên tắc sử dụng môi trường:
-
-- Sử dụng phiên bản công nghệ đã thống nhất.
-- Mỗi thành viên sử dụng CSDL riêng, được tạo từ cùng script và dữ liệu mẫu.
-- Thay đổi cấu trúc bảng phải được review và cập nhật vào script chung.
-- Thông tin kết nối, mật khẩu và cấu hình cá nhân được thiết lập riêng theo môi trường.
-- Repository chỉ lưu cấu hình mẫu không chứa bí mật.
-- Thư viện tải về, sản phẩm build và cấu hình cá nhân được loại khỏi Git bằng `.gitignore`.
-
-## 8. Quy trình đóng góp
-
-1. Đọc yêu cầu và tiêu chí chấp nhận liên quan đến nhiệm vụ.
-2. Cập nhật mã nguồn từ `main`, tạo nhánh riêng theo công việc.
-3. Thực hiện thay đổi, kiểm tra và commit với thông điệp rõ ràng.
-4. Tạo Pull Request vào `main`, mô tả nội dung và cách kiểm tra.
-5. Một thành viên khác review trước khi merge.
-6. Cập nhật tài liệu nếu thay đổi ảnh hưởng đến API, CSDL hoặc hướng dẫn chạy.
-
-| Tiền tố nhánh | Mục đích |
-|---|---|
-| `feature/` | Phát triển chức năng |
-| `fix/` | Sửa lỗi |
-| `docs/` | Bổ sung hoặc cập nhật tài liệu |
-| `chore/` | Cấu hình và bảo trì dự án |
-
-## 9. Kiểm thử và chất lượng
-
-Chức năng được kiểm tra dựa trên **Acceptance Criteria** của từng User Story và yêu cầu phi chức năng.
-
-Các nội dung kiểm thử chính:
-
-- Dữ liệu hợp lệ, thiếu, trùng và không hợp lệ.
-- Truy cập khi chưa đăng nhập hoặc vượt quyền.
-- Tính phí, đóng nhiều lần, đóng góp tự nguyện và hủy giao dịch.
-- Tính nhất quán dữ liệu và rollback khi xử lý lỗi.
-- Bảo vệ mật khẩu, nhật ký thay đổi, sao lưu và phục hồi.
-- Hiệu năng tra cứu, thống kê và thông báo tiếng Việt.
-
-Kết quả kiểm thử ghi rõ môi trường, dữ liệu, kết quả mong đợi, kết quả thực tế và lỗi còn tồn tại.
-
-## 10. Tài liệu dự án
-
-| Nhóm tài liệu | Thành phần |
-|---|---|
-| Yêu cầu | Client Wishlist, As-Is, Visionary Scenario, NFR, Raw Log, Epic/Feature, User Story, Acceptance Criteria, Product Backlog, Traceability Matrix |
-| Kế hoạch | Project Charter, WBS, Agile Project Plan, Gantt Chart, Timeline, Risk Matrix, Risk Tracker, Dashboard, kế hoạch tuần |
-| Thiết kế | Kiến trúc hệ thống, thiết kế CSDL, API, giao diện và quy tắc xử lý nghiệp vụ |
-
-Tài liệu đang review được theo dõi qua Pull Request. Tài liệu được duyệt sẽ được cập nhật vào các thư mục tương ứng trên nhánh `main`.
+| `vite is not recognized` | Chạy `npm ci` trong `frontend/`, sau đó chạy lại lệnh |
+| Không tìm thấy `backend/package.json` | Backend dùng Spring Boot; chạy `.\mvnw.cmd spring-boot:run` trong `backend/` |
+| Backend báo `Access denied` | Kiểm tra tên đăng nhập và mật khẩu MySQL trong `application-local.properties` |
+| Backend không kết nối được MySQL | Kiểm tra dịch vụ MySQL, cổng kết nối và database `bluemoon` |
+| Frontend không tải được dữ liệu | Kiểm tra Backend, `VITE_API_BASE_URL` và `VITE_AUTH_MODE=api`; khởi động lại Frontend sau khi sửa `.env` |
+| Đăng nhập mẫu không thành công | Kiểm tra đã nạp script xác thực vào đúng database và tài khoản có bị đổi mật khẩu không |
+| Cổng 8080 hoặc 5173 đang được sử dụng | Dừng ứng dụng cũ đang giữ cổng, sau đó chạy lại và kiểm tra địa chỉ trong terminal |

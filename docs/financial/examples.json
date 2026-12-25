@@ -1,0 +1,330 @@
+{
+  "receivables": {
+    "items": [
+      {
+        "id": 1,
+        "feeCode": "KT-QL",
+        "periodCode": "2026-11",
+        "calculationMethod": "AREA_BASED",
+        "areaApplied": 70.0,
+        "unitPriceApplied": 10000.0,
+        "amountDue": 700000.0,
+        "paidAmount": 700000.0,
+        "remainingAmount": 0.0,
+        "dueDate": "2026-11-15",
+        "currency": "VND",
+        "paymentStatus": "PAID",
+        "isOverdue": false,
+        "headOfHouseholdName": "Nguyen Van An",
+        "householdId": 1,
+        "householdCode": "HD001",
+        "apartmentCode": "A-101",
+        "feeId": 1,
+        "feeName": "Phi quan ly",
+        "periodId": 1,
+        "periodName": "Phi quan ly thang 11/2026"
+      },
+      {
+        "id": 3,
+        "feeCode": "KT-QL",
+        "periodCode": "2026-11",
+        "calculationMethod": "AREA_BASED",
+        "areaApplied": 65.0,
+        "unitPriceApplied": 10000.0,
+        "amountDue": 650000.0,
+        "paidAmount": 0.0,
+        "remainingAmount": 650000.0,
+        "dueDate": "2026-11-15",
+        "currency": "VND",
+        "paymentStatus": "UNPAID",
+        "isOverdue": true,
+        "headOfHouseholdName": "Lê Thị Dung",
+        "householdId": 3,
+        "householdCode": "HD003",
+        "apartmentCode": "A-102",
+        "feeId": 1,
+        "feeName": "Phi quan ly",
+        "periodId": 1,
+        "periodName": "Phi quan ly thang 11/2026"
+      },
+      {
+        "id": 2,
+        "feeCode": "KT-QL",
+        "periodCode": "2026-12",
+        "calculationMethod": "AREA_BASED",
+        "areaApplied": 70.0,
+        "unitPriceApplied": 10000.0,
+        "amountDue": 700000.0,
+        "paidAmount": 0.0,
+        "remainingAmount": 700000.0,
+        "dueDate": "2026-12-15",
+        "currency": "VND",
+        "paymentStatus": "UNPAID",
+        "isOverdue": true,
+        "headOfHouseholdName": "Nguyen Van An",
+        "householdId": 1,
+        "householdCode": "HD001",
+        "apartmentCode": "A-101",
+        "feeId": 1,
+        "feeName": "Phi quan ly",
+        "periodId": 2,
+        "periodName": "Phi quan ly thang 12/2026"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 3,
+    "totalPages": 1
+  },
+  "transactions": {
+    "items": [
+      {
+        "id": 3,
+        "transactionCode": "GD-202612-0001",
+        "receivableId": 2,
+        "feeType": "MANDATORY",
+        "amount": 300000.0,
+        "currency": "VND",
+        "referenceCode": null,
+        "note": "Giao dich ghi nham can huy",
+        "paymentMethod": "CASH",
+        "collectedAt": "2026-12-03T08:45:00+07:00",
+        "status": "CANCELLED",
+        "householdId": 1,
+        "householdCode": "HD001",
+        "apartmentCode": "A-101",
+        "feeId": 1,
+        "feeName": "Phi quan ly",
+        "periodId": 2,
+        "periodName": "Phi quan ly thang 12/2026",
+        "collectedBy": {
+          "id": 1,
+          "username": "admin",
+          "fullName": "Quản trị viên BlueMoon"
+        },
+        "cancellation": {
+          "cancelledAt": "2026-12-03T09:15:00+07:00",
+          "cancelledBy": {
+            "id": 1,
+            "username": "admin",
+            "fullName": "Quản trị viên BlueMoon"
+          },
+          "reason": "Ghi nham giao dich; huy de ghi nhan lai dung thong tin."
+        }
+      },
+      {
+        "id": 4,
+        "transactionCode": "GD-2026-KH-0001",
+        "receivableId": null,
+        "feeType": "VOLUNTARY",
+        "amount": 100000.0,
+        "currency": "VND",
+        "referenceCode": null,
+        "note": "Dong gop tu nguyen 100.000 VND",
+        "paymentMethod": "CASH",
+        "collectedAt": "2026-11-12T14:00:00+07:00",
+        "status": "VALID",
+        "householdId": 1,
+        "householdCode": "HD001",
+        "apartmentCode": "A-101",
+        "feeId": 2,
+        "feeName": "Dong gop quy khuyen hoc",
+        "periodId": 3,
+        "periodName": "Dot dong gop quy khuyen hoc 2026",
+        "collectedBy": {
+          "id": 1,
+          "username": "admin",
+          "fullName": "Quản trị viên BlueMoon"
+        },
+        "cancellation": null
+      },
+      {
+        "id": 2,
+        "transactionCode": "GD-202611-0002",
+        "receivableId": 1,
+        "feeType": "MANDATORY",
+        "amount": 400000.0,
+        "currency": "VND",
+        "referenceCode": null,
+        "note": "Lan dong thu hai - dong du",
+        "paymentMethod": "BANK_TRANSFER",
+        "collectedAt": "2026-11-10T10:30:00+07:00",
+        "status": "VALID",
+        "householdId": 1,
+        "householdCode": "HD001",
+        "apartmentCode": "A-101",
+        "feeId": 1,
+        "feeName": "Phi quan ly",
+        "periodId": 1,
+        "periodName": "Phi quan ly thang 11/2026",
+        "collectedBy": {
+          "id": 1,
+          "username": "admin",
+          "fullName": "Quản trị viên BlueMoon"
+        },
+        "cancellation": null
+      },
+      {
+        "id": 1,
+        "transactionCode": "GD-202611-0001",
+        "receivableId": 1,
+        "feeType": "MANDATORY",
+        "amount": 300000.0,
+        "currency": "VND",
+        "referenceCode": null,
+        "note": "Lan dong thu nhat - dong mot phan",
+        "paymentMethod": "CASH",
+        "collectedAt": "2026-11-05T09:00:00+07:00",
+        "status": "VALID",
+        "householdId": 1,
+        "householdCode": "HD001",
+        "apartmentCode": "A-101",
+        "feeId": 1,
+        "feeName": "Phi quan ly",
+        "periodId": 1,
+        "periodName": "Phi quan ly thang 11/2026",
+        "collectedBy": {
+          "id": 1,
+          "username": "admin",
+          "fullName": "Quản trị viên BlueMoon"
+        },
+        "cancellation": null
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 4,
+    "totalPages": 1
+  },
+  "receivables/2/notice": {
+    "documentType": "PAYMENT_NOTICE",
+    "generatedAt": "2026-12-17T13:13:42.476938723+07:00",
+    "issuer": {
+      "name": "Ban quản trị chung cư BlueMoon"
+    },
+    "household": {
+      "id": 1,
+      "householdCode": "HD001",
+      "apartmentCode": "A-101",
+      "headOfHouseholdName": "Nguyen Van An"
+    },
+    "fee": {
+      "id": 1,
+      "name": "Phi quan ly",
+      "type": "MANDATORY"
+    },
+    "period": {
+      "id": 2,
+      "code": "2026-12",
+      "name": "Phi quan ly thang 12/2026"
+    },
+    "currency": "VND",
+    "receivableId": 2,
+    "calculation": {
+      "method": "AREA_BASED",
+      "areaApplied": 70.0,
+      "unitPriceApplied": 10000.0,
+      "unit": "VND/m2"
+    },
+    "amountDue": 700000.0,
+    "paidAmount": 0.0,
+    "remainingAmount": 700000.0,
+    "dueDate": "2026-12-15",
+    "paymentStatus": "UNPAID",
+    "isOverdue": true
+  },
+  "transactions/3/receipt": {
+    "documentType": "PAYMENT_RECEIPT",
+    "generatedAt": "2026-12-17T13:13:42.48812385+07:00",
+    "issuer": {
+      "name": "Ban quản trị chung cư BlueMoon"
+    },
+    "household": {
+      "id": 1,
+      "householdCode": "HD001",
+      "apartmentCode": "A-101",
+      "headOfHouseholdName": "Nguyen Van An"
+    },
+    "fee": {
+      "id": 1,
+      "name": "Phi quan ly",
+      "type": "MANDATORY"
+    },
+    "period": {
+      "id": 2,
+      "code": "2026-12",
+      "name": "Phi quan ly thang 12/2026"
+    },
+    "currency": "VND",
+    "transactionId": 3,
+    "transactionStatus": "CANCELLED",
+    "transactionCode": "GD-202612-0001",
+    "amount": 300000.0,
+    "paymentMethod": "CASH",
+    "referenceCode": null,
+    "collectedAt": "2026-12-03T08:45:00+07:00",
+    "collectedBy": {
+      "id": 1,
+      "username": "admin",
+      "fullName": "Quản trị viên BlueMoon"
+    },
+    "note": "Giao dich ghi nham can huy",
+    "cancellation": {
+      "cancelledAt": "2026-12-03T09:15:00+07:00",
+      "cancelledBy": {
+        "id": 1,
+        "username": "admin",
+        "fullName": "Quản trị viên BlueMoon"
+      },
+      "reason": "Ghi nham giao dich; huy de ghi nhan lai dung thong tin."
+    },
+    "amountInWords": "Ba trăm nghìn đồng chẵn.",
+    "receivableSummary": {
+      "receivableId": 2,
+      "amountDue": 700000.0,
+      "paidAmount": 0.0,
+      "remainingAmount": 700000.0,
+      "balanceAsOf": "2026-12-17T13:13:42.48812385+07:00"
+    }
+  },
+  "transactions/4/receipt": {
+    "documentType": "PAYMENT_RECEIPT",
+    "generatedAt": "2026-12-17T13:13:42.502722245+07:00",
+    "issuer": {
+      "name": "Ban quản trị chung cư BlueMoon"
+    },
+    "household": {
+      "id": 1,
+      "householdCode": "HD001",
+      "apartmentCode": "A-101",
+      "headOfHouseholdName": "Nguyen Van An"
+    },
+    "fee": {
+      "id": 2,
+      "name": "Dong gop quy khuyen hoc",
+      "type": "VOLUNTARY"
+    },
+    "period": {
+      "id": 3,
+      "code": "DOT-2026-KH",
+      "name": "Dot dong gop quy khuyen hoc 2026"
+    },
+    "currency": "VND",
+    "transactionId": 4,
+    "transactionStatus": "VALID",
+    "transactionCode": "GD-2026-KH-0001",
+    "amount": 100000.0,
+    "paymentMethod": "CASH",
+    "referenceCode": null,
+    "collectedAt": "2026-11-12T14:00:00+07:00",
+    "collectedBy": {
+      "id": 1,
+      "username": "admin",
+      "fullName": "Quản trị viên BlueMoon"
+    },
+    "note": "Dong gop tu nguyen 100.000 VND",
+    "cancellation": null,
+    "amountInWords": "Một trăm nghìn đồng chẵn.",
+    "receivableSummary": null
+  }
+}
