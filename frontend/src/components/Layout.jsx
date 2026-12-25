@@ -38,7 +38,7 @@ const MENU_ITEMS = [
     requiredPermissions: ['USER_MANAGE'],
   },
   { to: '/profile', label: 'Tài khoản & Mật khẩu', authOnly: true },
-  { to: '/api-test', label: 'Thử gọi API (Health)', authOnly: false },
+  { to: '/api-test', label: 'Trạng thái hệ thống', authOnly: false },
 ];
 
 const PAGE_TITLES = {
@@ -162,10 +162,8 @@ export default function Layout() {
           </div>
 
           <div className="topbar-meta">
-            {isMockAuth ? (
-              <span className="badge badge-warn">Auth: Mock</span>
-            ) : (
-              <span className="badge badge-success">Auth: API thật</span>
+            {isMockAuth && (
+              <span className="badge badge-warn">Chế độ thử nghiệm</span>
             )}
 
             {isAuthenticated ? (

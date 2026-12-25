@@ -338,8 +338,7 @@ export default function PaymentsPanel({
           ) : (
             <>
               <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-                Chỉ nhận <strong>số nguyên đồng VND</strong>. Khóa{' '}
-                <code>requestId</code> hiện tại: <code>{mandRequestId}</code>.
+                Chỉ nhận <strong>số nguyên đồng VND</strong>.
               </p>
 
               {mandSuccess && (
@@ -466,11 +465,9 @@ export default function PaymentsPanel({
                       }
                       disabled={mandSubmitting || mandUncertain}
                     >
-                      <option value="CASH">Tiền mặt (CASH)</option>
-                      <option value="BANK_TRANSFER">
-                        Chuyển khoản (BANK_TRANSFER)
-                      </option>
-                      <option value="OTHER">Khác (OTHER)</option>
+                      <option value="CASH">Tiền mặt</option>
+                      <option value="BANK_TRANSFER">Chuyển khoản</option>
+                      <option value="OTHER">Khác</option>
                     </select>
                   </div>
 
@@ -546,9 +543,7 @@ export default function PaymentsPanel({
             ) : (
               <>
                 <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-                  Chỉ nhận <strong>số nguyên đồng VND</strong>; gửi khóa qua
-                  header <code>Idempotency-Key: {volIdempotencyKey}</code>{' '}
-                  (không gửi <code>requestId</code> trong body).
+                  Chỉ nhận <strong>số nguyên đồng VND</strong>.
                 </p>
 
                 {volSuccess && (
@@ -702,11 +697,9 @@ export default function PaymentsPanel({
                         }
                         disabled={volSubmitting || volUncertain}
                       >
-                        <option value="CASH">Tiền mặt (CASH)</option>
-                        <option value="BANK_TRANSFER">
-                          Chuyển khoản (BANK_TRANSFER)
-                        </option>
-                        <option value="OTHER">Khác (OTHER)</option>
+                        <option value="CASH">Tiền mặt</option>
+                        <option value="BANK_TRANSFER">Chuyển khoản</option>
+                        <option value="OTHER">Khác</option>
                       </select>
                     </div>
 

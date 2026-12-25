@@ -176,7 +176,7 @@ export default function DocumentViewerPanel({ initialRequest }) {
                   setError('');
                 }}
               >
-                Xem bản mẫu (Mock)
+                Xem bản mẫu
               </button>
               <button
                 type="button"
